@@ -869,6 +869,16 @@ def compact(history, anchored):
 6. **블록의 예산을 정해요.** tail을 위한 공간이 남도록 토큰 예산을 정해요. 예산을 넘는 세부 내용은 파일로 보관하고, 포인터를 남겨요([Filesystem-Based Agent State](https://filesystem-based-agent-state.md/) 참고).
 7. **이웃 패턴과 함께 써요.** 언제 압축할지는 런타임이 정하게 해요. 세션 안의 진행 상황은 [Working Memory via Task Tracking](https://working-memory-via-todos.md/)으로 작업 목록에 남겨요. 블록은 경계에서만 바뀌어요. 그래서 경계 사이에서는 프롬프트 접두사가 그대로 유지돼요([Prompt Caching via Exact Prefix Preservation](https://prompt-caching-via-exact-prefix-preservation.md/) 참고).
 
+### Evidence
+
+- **근거 등급:** `medium` (엔지니어링 글과 오픈소스 구현 1개가 근거예요. 4개 섹션 스키마는 이 항목이 종합한 것이에요)
+- **가장 중요한 발견:**
+  - Anthropic은 Claude Code의 압축(compaction)을 모델 패스 하나로 설명해요. 이 패스는 "architectural decisions, unresolved bugs, and implementation details"를 보존하고, 그다음 "the five most recently accessed files"로 이어서 작업해요. Anthropic은 복잡한 에이전트 트레이스로 압축 프롬프트를 조정하고, 먼저 재현율(recall)을 최대화하라고 권해요.
+  - OpenAI는 Codex의 압축을 설명해요. 토큰이 임계값을 넘으면, 입력은 "a new, smaller list of items that is representative of the conversation"이 돼요. Responses API는 암호화된 압축 항목을 주는 `/responses/compact` 엔드포인트를 추가해요.
+  - OpenClaw는 정확한 형식의 구조화된 요약을 요청해요(Goal, Constraints & Preferences, Done / In Progress / Blocked가 있는 Progress, Key Decisions, Next Steps, Critical Context). 그리고 "Preserve exact file paths, function names, and error messages"라고 지시해요. 이전 요약이 있으면, 새 메시지를 보존, 추가, 갱신 규칙과 함께 보내요.
+  - OpenClaw는 분할 지점에서 도구 호출과 그 결과를 짝으로 유지해요. 읽고 수정한 파일을 압축 항목에 저장하고, 요약 길이에 상한을 둬요. 감사(audit)에 실패하면 요약에 `qualityDegraded` 표시를 해요.
+- **검증되지 않음 / 불분명:** 반복 압축에서 생기는 표류(drift)를 측정한 출처는 없어요. 타입이 있는 요약과 자유 형식 요약을 비교한 출처도 없어요. Anthropic과 OpenAI는 점진적 병합을 설명하지 않아요. 4개 섹션과 하네스에 고정된 목표는 이 항목이 종합한 것이에요.
+
 ### References
 
 - [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) (Anthropic Engineering, September 2025): 아키텍처 결정, 해결하지 않은 버그, 구현 세부 내용을 보존하는 compaction.
@@ -927,6 +937,12 @@ context budget을 다른 관리 자원처럼 측정하고, 추세를 보고, 상
 ### How to use it
 
 어떤 파일이 모든 세션에 자동으로 로드되거나, 어떤 에이전트가 사람 없이 실행되면 바로 이 패턴을 적용해요. 먼저 기준 카운터부터 만들어요(오후 한나절 정도의 작업이에요). 그다음 이미 있는 정기 리뷰에 추세 알람을 붙여요(주간 감사가 자연스러운 자리예요). 그 뒤에 예약 작업에 상한을 추가해요. 소스별 분석은 그 자체로 비용을 회수하는 부분이에요. 총합은 무언가가 커졌다는 것만 알려 줘요. 소스별 분석은 무엇을 줄여야 하는지 알려 줘요.
+
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:** 한 프로덕션 워크스페이스가 주간 기준선이 약 20% 오른 것을 잡아냈고, 같은 날 세 가지 증가 원인을 찾아냈어요(원인별 분석 덕분에 알림에 바로 대응할 수 있어요). 한 리서치 워크플로가 한 번 실행에서 100개가 넘는 에이전트로 과하게 팬아웃한 뒤, 예산 상한과 팬아웃 한도를 도입했어요.
+- **검증되지 않음 / 불확실:** 임계값(+10–25% 여유, 10–50x 상한 크기)은 한 워크스페이스의 튜닝 값이에요. chars/4는 코드가 많은 텍스트를 적게 셉니다. 그래서 추정값은 절대값이 아닌 상대값으로 보세요.
 
 ### References
 
@@ -1098,6 +1114,16 @@ context overflow 오류가 나면 자동으로 세션 compaction을 실행하고
 - **모델 검증 누락**: 모델별 트랜스크립트 검증을 건너뛰면 재시도할 때 API 오류가 날 수 있어요.
 - **토큰 추정 오차**: 추정 휴리스틱은 실제 토큰 수와 달라질 수 있어요. 추정값은 점검용으로만 써요.
 - **무한 compaction 루프**: compaction이 토큰을 줄이지 못하면 무한 재시도 루프를 피해요. OpenClaw는 오버플로 compaction을 3회로 제한해요.
+
+### Evidence
+
+- **근거 등급:** `high` (문서화된 프로덕션 구현)
+- **주요 발견:**
+  - OpenAI는 `/responses/compact` 설계(September 2026)로 Codex의 서버 쪽 압축을 문서화해요. `encrypted_content`가 있는 `compaction` 항목이 대화의 압축 표현을 보존해요. `auto_compact_limit`가 압축을 자동으로 시작해요
+  - OpenClaw는 반응형 클라이언트 쪽 압축을 구현해요. 오버플로를 감지하고, 컨텍스트 예산의 25%를 예비 한도로 두고, 오버플로 압축을 최대 3번 시도해요
+  - Pi 코딩 에이전트(earendil-works/pi)가 내장 세션 압축 코어를 제공해요. OpenClaw의 runner가 이 코어를 바탕으로 동작해요
+  - Beurer-Kellner et al. (2025)는 컨텍스트 최소화를 보완 방어로 분류해요. 이 방어는 신뢰할 수 없는 내용을 컨텍스트에서 지워요. 이 논문은 토큰 감소 수치를 보고하지 않아요
+- **확인 안 됨:** 다른 상용 제품(Cursor, GitHub Copilot)이 압축 전략을 공개하는지
 
 ### References
 
@@ -1292,6 +1318,17 @@ def consolidate():                                            # background job
 6. **유효성으로 걸러요.** 기본으로 유효한 사실만 돌려줘요. 과거 질문에는 `at` 날짜를 받아요. Zep의 context 형식처럼 각 사실과 함께 날짜 범위를 보여줘요.
 7. **각 후보의 출처를 기록해요.** 인증된 사용자의 말만 오래 가는 사실을 무효화하게 해요([Authenticated Authority Channel](https://authenticated-authority-channel.md/) 참고). 도구 결과나 문서에서 온 사실에는 time-to-live를 붙여요. 이 사실은 유지되기 전에 확인이 필요해요.
 8. **이웃 패턴과 조합해요.** [Episodic Memory Retrieval & Injection](https://episodic-memory-retrieval-injection.md/)은 이 패턴이 관리하는 기록을 써요. [Memory Synthesis from Execution Logs](https://memory-synthesis-from-execution-logs.md/)는 많은 일지를 규칙으로 통합해요. [Schema-Guided Graph Retrieval for Multi-Hop Reasoning](https://schema-guided-graph-retrieval.md/)은 엔티티 확인에 쓸 엔티티 타입을 줘요. [Memory Reinforcement Learning (MemRL)](https://memory-reinforcement-learning-memrl.md/)은 결과에서 utility 점수를 학습해요. 여기서 유효성은 사실의 문제예요. [Context Window Auto-Compaction](https://context-window-auto-compaction.md/)은 한 세션 안에서 비슷한 일을 해요.
+
+### Evidence
+
+- **근거 등급:** `high` (시스템을 만든 팀의 독립된 preprint 2개와 오픈소스 구현 2개가 있어요. 조정(reconciliation) 단계만 떼어 ablation으로 확인한 출처는 없어요)
+- **가장 가치 있는 발견:**
+  - Zep (Rasmussen et al., 2025)은 두 타임라인에서 시각 4개를 기록해요. `t_valid`와 `t_invalid`는 사실이 참이었던 기간을 나타내요. `t_created`와 `t_expired`는 시스템이 사실을 만들거나 무효로 한 시점을 나타내요. 모델이 새 사실을 저장된 관련 사실과 비교해요. 그리고 Zep은 "invalidates the affected edges by setting their t_invalid to the t_valid of the invalidating edge"(영향받는 엣지의 t_invalid를 무효화하는 엣지의 t_valid로 설정해 무효로 해요).
+  - 약 115,000 토큰 대화인 LongMemEval_s에서 gpt-4o를 쓴 Zep은 71.2%를 얻었어요. 전체 대화를 컨텍스트에 넣은 경우는 60.2%였어요. 지연 시간은 2.58 s 대 28.9 s였어요. 지식 갱신(knowledge-update) 질문에서는 결과가 모델에 따라 달라요. gpt-4o에서는 83.3% 대 78.2%이고, gpt-4o-mini에서는 74.4% 대 76.9%예요.
+  - Mem0 (Chhikara et al., 2025)은 별도 모듈로 대화 요약을 갱신해요. 이 모듈은 "operates independently of the main processing pipeline"(주 처리 파이프라인과 독립으로 동작해요). 약 26,000 토큰 대화인 LOCOMO에서는 전체 대화를 컨텍스트에 넣은 경우가 여전히 가장 높은 judge 점수를 얻었어요(약 73%, Mem0는 약 67%). p95 전체 지연 시간은 17 s 대 1.44 s였어요.
+  - Mem0 저장소의 README는 ADD-only 알고리즘이 LongMemEval에서 94.4를 얻었다고 보고해요. 이전 알고리즘은 67.8이었어요. README는 이렇게 밝혀요: "Scores reflect Mem0's managed platform, which includes proprietary optimizations not available in the open-source SDK"(점수는 Mem0 관리형 플랫폼 기준이고, 오픈소스 SDK에 없는 독점 최적화를 포함해요).
+  - Graphiti README는 이력 규칙을 이렇게 써요: "When information changes, old facts are invalidated — not deleted."(정보가 바뀌면 옛 사실을 삭제하지 않고 무효로 해요.)
+- **검증 안 됨 / 불확실:** 두 preprint 모두 측정 대상 시스템의 공급사가 썼어요. 각 논문은 다른 벤치마크와 모델 judge를 써요. Mem0 논문은 Zep 그래프가 대화당 600k 토큰 넘게 썼다고 보고해요. 또 새 Zep 메모리를 바로 검색하지 못한 경우가 많았다고 보고해요. Zep 논문은 Mem0를 평가하지 않아요. 쓰기 시점 조정과 읽기 시점 선택을 비교한 출처는 없어요. Mem0 README는 Mem0의 알고리즘 2개만 비교해요. 두 논문 모두 decay나 time-to-live를 측정하지 않아요. 오픈소스 Mem0 코드에서 `decay`와 시간 관련 파라미터는 관리형 플랫폼에서만 동작해요.
 
 ### References
 
@@ -1671,6 +1708,15 @@ schema를 추출 힌트가 아닌 GraphRAG pipeline 전체의 제어 면으로 �
   - token 비용,
   - 분해와 graph 탐색이 더하는 latency.
 
+### Evidence
+
+- **근거 등급:** `high` (동료 심사 통과)
+- **동료 심사:** Youtu-GraphRAG 논문은 ICLR 2026에 채택되었어요 (저장소 뉴스에서 2026년 1월에 발표).
+- **보고된 결과:** 논문 초록은 6개 벤치마크에서 최신 기준 모델 대비 파레토 경계를 옮겼다고 보고해요. 토큰 비용은 최대 90.71% 절감하고 정확도는 16.62% 높아졌어요 ("with up to 90.71% saving of token costs and 16.62% higher accuracy"). 저장소 소개 문구는 경계에서 토큰 비용이 33.6% 낮다고 인용해요.
+- **가장 가치 있는 발견:** 저장소에는 스키마 기반 분해, 스키마 타입을 인식하는 검색, 하위 질문 병렬 실행, 추출 중 스키마 진화의 구체적 구현이 있어요. 뉴스 항목은 2026년 2월까지 있어요.
+- **보조 벤치마크:** 프로젝트는 AnonyRAG를 공개해요. 이 데이터셋은 LLM이나 임베딩 사전학습에서 오는 지식 누출에 맞서 검색 성능을 공정하게 테스트하려고 만든 익명 데이터셋이에요.
+- **미확인 / 불명확:** 여러 도메인에서의 일반성, 그리고 프로젝트 평가 환경 밖에서 각 하위 시스템이 기여하는 정확한 정도는 확인되지 않았어요.
+
 ### References
 
 - [Youtu-GraphRAG 저장소](https://github.com/TencentCloudADP/youtu-graphrag) (ICLR 2026, AnonyRAG 유출 방지 벤치마크, 2026년 2월에 Tencent Cloud ADP에서 엔터프라이즈 에디션 출시)
@@ -1847,6 +1893,15 @@ SessionEnd는 refinement에 맞지 않는 위치예요. SessionEnd는 세션이 
 (코드는 위 Diagrams & Code에 있어요)
 
 이 스크립트는 0으로 종료하고, 부수 효과로 정제한 인사이트를 `WHO_AM_I.md`에 덧붙이기만 해요. 더 무거운 통합 작업(섹션 병합, 모순 정리)은 직접 실행하는 주기 작업이나 이후 세션의 첫 SessionStart에 맡겨요.
+
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:**
+  - Reflexion (Shinn et al., 2023)은 자기 성찰이 있는 에피소드 메모리로 HumanEval에서 91% 통과율을 냈어요. 기준선은 80%였어요.
+  - MemGPT (Packer et al., 2023)는 가상 컨텍스트 관리를 쓰는 계층형 메모리 시스템을 프로덕션에서 보여줘요.
+  - Claude Code auto memory와 Claude memory tool은 비슷한 기능을 제공해요(에이전트가 쓴 학습 내용을 매 세션마다 불러와요). 정체성 문서 자체는 제품 기능이 아니어도, 이 수요가 실제로 있다는 것을 보여줘요.
+- **검증 안 됨 / 불명확:** 장기(여러 달) 정체성 축적 연구, 서로 모순되는 정체성 진술을 해결하는 방법
 
 ### References
 
@@ -2135,6 +2190,15 @@ harness가 실행 시점에 정한 호출 surface에 따라, 모델이 무엇을
 - surface마다 **도구 세트**도 바뀌는지 정해요. 사람에게 무언가를 묻는 도구는 headless surface에 있으면 안 돼요. 모델에게 그 도구를 부르지 말라고 지시하는 것보다, 도구를 없애는 것이 더 안전해요.
 - surface 정보를 요청 메타데이터나 헤더에 넣어요. 그러면 나중에 trace에서 어떤 프롬프트를 썼는지 알 수 있어요. 잘못된 실행을 디버깅하려면, 먼저 모델이 어떤 문서를 받았는지 알아야 해요.
 - 공유 내용은 한곳에 둬요. 예: partial, include, 템플릿 레이어. 그러면 정책을 바꿀 때 모든 surface에 한 번에 적용돼요.
+
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:**
+  - 두 변수 모두 추론하지 않고 실제 전송 데이터에서 측정했어요. Claude Code `claude-fable-5-1`, 2026-09-02: interactive는 26,131자와 도구 정의 35개, print/SDK는 20,806자와 도구 29개였어요. 같은 모델, 같은 날이에요.
+  - MiniMax Code `mcode` 0.4.12, 2026-09-20: `tui` / `coding` / `work`가 각각 14,675 / 16,055 / 17,619자였어요. 세 모드 모두 바이트 단위로 같은 18개 도구 스키마를 썼어요.
+  - **모델은 변수가 아니에요.** 6개 연구소의 모델 7개를 같은 MiniMax Code surface로 돌렸어요. 프롬프트는 `- Model: <id>` 줄만 빼고 줄마다 같았어요. 이 점이 이 패턴을 모델 성격에 따라 모드를 고르는 방식과 나눠요. 여기서는 모델을 자유롭게 바꿔도 프롬프트가 바뀌지 않아요.
+- **확인 안 됨 / 불분명:** headless의 줄어든 도구 세트가 의도한 안전 결정인지, 임베딩이 담을 수 있는 도구 때문에 생긴 결과인지 몰라요. 위의 두 harness만 측정했어요. 그래서 더 넓은 생태계에서 얼마나 자주 나타나는지는 몰라요.
 
 ### References
 
@@ -3264,6 +3328,14 @@ judge 대신 결정적 채점기를 루프에 넣는다. 채점기는 관찰 가
 
 잘 맞는 경우: 스타일과 가독성 검사, 형식과 스키마 준수, 전문 용어와 얼버무림 표현의 밀도, 필수 요소의 존재, 구조 반복. 잘 맞지 않는 경우: 사실 정확성, 새로움, 독자 적합성. 이런 경우에는 모델이나 사람을 유지해요.
 
+### Evidence
+
+- **근거 등급:** `low`
+- **가장 가치 있는 발견:**
+  - 이런 점수기 하나를 실제 제품 랜딩 페이지 239개 코퍼스에 적용했어요. 결과 분포는 안정적이었어요(중앙값 79/100). 또한 직관과 다른 주요 특징이 드러났어요. **hero 섹션의 82%(195/239)에는 구체적인 숫자가 전혀 없어요.** 반면 널리 가정하는 "과장 단어" 신호는 7%에서만 나타났어요. em-dash 밀도도 비슷하게 작은 일부에서만 나타났어요. 분해한 점수기는 이것을 찾아요. 불투명한 단일 확률은 찾지 못해요. 공개 데이터셋과 방법: [https://gist.github.com/parweb/5ed569ba76c365f7b789a979ad6090e7](https://gist.github.com/parweb/5ed569ba76c365f7b789a979ad6090e7)
+  - 같은 코퍼스는 *작성자가 아니라 스타일*을 본다는 관점이 왜 핵심인지 보여 줘요. `stripe.com`은 61점을 받았지만, 분명히 전문가가 썼어요. 낮은 점수는 *글이 평범하게 읽힌다*는 뜻이에요. *생성되었다*는 뜻이 절대 아니에요.
+- **검증되지 않음 / 불명확:** 이 루프를 닫으면 사람이 판단한 출력 품질이 측정 가능하게 좋아지는지, 아니면 주로 에이전트가 지표를 맞추도록 배우는지 알 수 없어요(아래 Goodhart 위험 참고). LLM-judge 루프와 비교한 통제 실험은 아직 없어요.
+
 ### References
 
 - 참조 구현, MIT, 오프라인, 모델 호출 없음: [https://github.com/parweb/mcp-ai-slop-checker](https://github.com/parweb/mcp-ai-slop-checker)
@@ -3329,6 +3401,14 @@ if not suite.run(candidate_policy).pass(case.id):
 - 인시던트 종료 기준에 연결된 eval 케이스를 필수로 넣어요.
 - 두 가지 지표를 추적해요: 인시던트 재발률과 릴리스 전 eval 포착률.
 - 실행 시간을 관리할 수 있게, 인시던트에서 나온 중복 테스트를 주기적으로 정리하거나 합쳐요.
+
+### Evidence
+
+- **근거 등급:** `low`
+- **가장 가치 있는 발견:**
+  - 비난 없는 postmortem 문화는 인시던트 지식을 기록하는 확립된 관행이에요. 하지만 실행 가능한 케이스가 아니라 글로 쓴 조치 항목에서 멈춰요.
+  - 벤더의 evals 가이드(Anthropic)는 pass/fail 채점 기준이 있는 실행 가능한 eval 케이스를 만드는 방법을 설명해요. 이 케이스를 인시던트에서 끌어내는 것은 이 패턴이 그 가이드를 확장한 부분이에요.
+- **검증되지 않음 / 불분명:** 인시던트에서 만든 에이전트 eval을 처음부터 끝까지 기록한 공개 자료는 아직 없어요. 이 패턴의 이전 버전에는 출처 없는 도입률과 성공률 통계가 있었어요. 지금은 그 통계를 지웠어요.
 
 ### References
 
@@ -3518,6 +3598,12 @@ return verdict(findings, evidence=findings.evidence)
 Known implementations
 
 - [UIZZE anti-ui-slop Skill](https://github.com/uizze/uizze/tree/main/skills/anti-ui-slop) -- 코딩 에이전트의 UI 변경에 계약, 상태, 상호작용, 렌더링 결과 검사를 적용하는 구현이에요.
+
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:** 소스 검사는 동작하지 않는 컨트롤과 빠진 분기를 잡아요. 렌더링 검사는 소스 검사가 놓치는 레이아웃과 상태 오류를 드러내요. 글로 쓴 계약은 리뷰 기준을 반복할 수 있게 해요.
+- **검증되지 않음 / 불분명:** 가장 좋은 viewport 조합, 심각도 기준, 사람 리뷰의 양은 제품과 플랫폼에 따라 달라요.
 
 ### References
 
@@ -3881,6 +3967,17 @@ memory.credit(
 - 이전 노트를 인용한 다음, 사람의 승인이나 이후 재사용으로 credit을 정산하는 research agent.
 - 완화 조치를 제안한 다음, 장애 지표나 postmortem으로 credit을 정산하는 operations agent.
 
+### Evidence
+
+- **근거 등급:** `low`
+- **출처 주의:** 지금까지 구현은 패턴 작성자 본인의 저장소 하나뿐이에요. 이 저장소의 구현 엔진은 비공개예요(README에 "the engine source is private"라고 써 있어요). 그래서 메커니즘은 자체 보고이고 검증할 수 없어요. 이 파일도 작성자 본인 자료를 출처로 해요.
+- **가장 유용한 발견:**
+  - Reflexion은 명시적인 에피소드 피드백이 모델 가중치를 바꾸지 않고도 반복 작업 성능을 높일 수 있음을 보여 줘요.
+  - SWE-bench 방식의 평가는 실제 저장소 테스트가 코딩 에이전트의 정산 신호로서 가치가 있음을 보여 줘요.
+  - SRE 포스트모템 관행은 감사하지 않은 기억에 기대지 않고, 실제 결과를 오래 남는 학습 자료로 바꾸는 방식을 뒷받침해요.
+  - 그 구현과 별개로, 결과에 따라 메모리의 효용을 업데이트하는 방식은 활발히 쓰이는 기법이에요. MemRL은 LLM을 고정한 채로 작업 결과에 따라 메모리별 효용 점수를 업데이트해요([arXiv 2601.03192](https://arxiv.org/abs/2601.03192)).
+- **검증 안 됨 / 불분명:** 검색한 여러 메모리에 부분 기여도를 어떻게 나눌지는 구현마다 달라요. 참조 구현에는 아직 반사실(counterfactual) 테스트 장치가 없어요.
+
 ### References
 
 - AccInt는 이 패턴을 구현 예시로 사용해요: [https://github.com/maxbaluev/accreted-intelligence](https://github.com/maxbaluev/accreted-intelligence) (클로즈드 소스 엔진, 자체 보고 결과)
@@ -3992,6 +4089,13 @@ MemRL은 강화학습을 파라미터 공간에서 컨텍스트 공간으로 옮
 - 실패한 메모리는 의미가 비슷해도 순위가 내려가요
 - 고정된 LLM은 안정적으로 유지되고, 메모리 유용도만 변해요
 - 에이전트가 실행 중 경험을 통해 스스로 개선돼요
+
+### Evidence
+
+- **근거 등급:** `medium` - 이론적 기반은 탄탄하지만, 프로덕션 검증은 제한적이에요
+- **핵심 발견:** MemRL은 가중치 업데이트를 아예 하지 않아서 안정성-가소성 딜레마를 해결해요 (Kirkpatrick et al., 2017)
+- **관련 검증:** Reflexion은 에피소드 메모리를 쓰는 언어적 RL로 HumanEval에서 91%를 달성했어요. 기준선은 80%였어요 (Shinn et al., 2023)
+- **불명확한 점:** 프로덕션 배포 데이터와 장기 유용도 수렴
 
 ### References
 
@@ -6493,6 +6597,15 @@ AI 모델마다 성격과 작업 스타일이 근본적으로 다름. 모든 모
 
 (코드는 위 Diagrams & Code에 있어요)
 
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:**
+  - 업계 플랫폼은 시스템 프롬프트와 temperature 파라미터로 성격 모드를 구현해요 (Anthropic: Normal/Concise/Explanatory/Formal, OpenAI: Default/Cynic/Robot/Listener/Nerd)
+  - 멀티 에이전트 프레임워크(AutoGen, CrewAI)는 `system_message`와 backstory 파라미터로 역할 기반 성격 설정을 지원해요
+- **검증되지 않음:** 모델이 발전할 때 성격 기반 모드가 오래 안정적으로 유지되는지
+- **최신성 (2026년 10월):** 에피소드 근거는 2026년 초 자료예요. Amp의 두 번째 시즌(2026년 9월 시작)은 제품 방향을 원격 제어 가능한 병렬 에이전트로 바꿨어요. 그래서 위의 모드 구성이 지금 제품과 맞지 않을 수 있어요. 모드와 모델의 매핑은 버전에 따라 다르다고 보세요. 모델을 업그레이드할 때마다 성격 테스트를 다시 실행하고, 모델이 바뀌면 모드를 다시 조정할 것을 예상하세요.
+
 ### References
 
 - [Raising an Agent, Season 1, Episode 10](https://www.youtube.com/watch?v=4rx36wc9ugw) - AMP (Thorsten Ball, Quinn Slack). 이 에피소드 자체에는 제목이 없어요. "the assistant is dead, long live the factory"는 이 시리즈의 바로 앞 에피소드의 주제예요.
@@ -6934,6 +7047,12 @@ task 목록을 처리하는 background agent에는 양 극단에 두 가지 실�
 
 백그라운드 에이전트나 예약 에이전트가 몇 가지보다 많은 작업 유형을 처리하고, 완전한 자율권을 바로 주기에는 위험이 너무 클 때 도입할 가치가 있어요. 세 갈래 분류는 `has-default`가 정말로 보수적으로 유지될 때만 효과가 있어요. `has-default`는 유능한 사람이 거의 자동으로 승인할 동작에만 남겨 두고, 실제 판단이 필요한 것은 모두 `needs-intent`로 보내요. 거절 로그에는 일관된 블록 형식(task, attempt, reason, lesson)이 필요해요. 그리고 아무도 다시 읽지 않는 파일로 두지 말고, 분류 단계에 grep 단계를 연결해야 해요.
 
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:** 분류 후 샌드박스 메커니즘은 예약된 백그라운드 에이전트의 핵심으로 몇 달 동안 실행되었어요. 그 에이전트를 최종적으로 은퇴시킨 뒤 작성한 프로덕션 회고는 분류기와 거부 로그가 "위임 범위가 이미 명확한 곳에서는 여전히 유효하다"고 분명히 말해요. 백그라운드 에이전트를 끝낸 실패는 작업이 애초에 자기 몫인지 판단하는 방식에 한정된 문제였어요(Trade-offs 참고). 3가지 분류나 샌드박스 후 검토 메커니즘의 문제는 아니었어요.
+- **검증되지 않음 / 불명확:** "여전히 유효하다"는 주장은 이 워크스페이스 자체의 회고 판단이에요. 주변 시스템과 분리해서 분류기를 독립적으로 다시 테스트한 결과가 아니에요. 이 워크스페이스 하나를 넘는 규모에서는 평가하지 않았어요.
+
 ### References
 
 - [PATTERNS.md #2 (agent-workspace-architecture)](https://github.com/jimy-r/agent-workspace-architecture/blob/main/PATTERNS.md#2-classify-then-act-not-ask-then-wait). 처음 제시한 형태의 패턴이에요.
@@ -7196,6 +7315,12 @@ graph TD
 - 모든 경우를 다루려 하기 전에, 가장 위험이 큰 충돌을 다루는 명시적 정책 몇 개로 시작해요(예: "production 리소스에서는 안정성 보호가 비용 최적화보다 우선해요").
 - 어떤 정책도 예상하지 못한 충돌을 위해 대체 해결 경로(우선순위 사다리, 사람에게 에스컬레이션, LLM 보조 중재)를 둬요. 시스템이 맞지 않는 충돌을 조용히 버리지 않게 해요.
 - 조정 계층은 도메인에 무관하게 유지해야 해요. 새 도메인 에이전트를 지원할 때 코드를 바꾸지 않고, 새 정책과 공유 스키마로의 매핑만 추가해야 해요.
+
+### Evidence
+
+- 런타임 강제 계층은 발표된 연구를 따라요. [Governance-as-a-Service](https://arxiv.org/abs/2508.18765) 프레임워크(Gaurav, Heikkonen, Chaudhary, 2025)는 에이전트를 고치지 않고, 여러 에이전트의 출력을 가로채서 선언형 정책에 맞춰 점수를 매겨요. 이 프레임워크는 콘텐츠 생성과 금융 의사결정 작업에서 시뮬레이션으로 평가했어요.
+- 그 논문은 개별 에이전트의 출력을 규제해요. 리소스 ID로 권고를 서로 대조하지 않아요. 서로 충돌하는 도메인 권고를 중재하지 않아요. 드리프트도 모니터링하지 않아요.
+- 2026년 10월 기준으로, 이 충돌 중재 계층과 정확히 같은 공개 구현이나 배포 사례 글은 찾지 못했어요. 위의 구성은 배포된 패턴이 아니에요. 검증된 부품으로 만든 제안으로 다뤄요.
 
 ### References
 
@@ -7478,6 +7603,14 @@ ready = tasks with no unresolved blockers   # only disjoint work is claimable
 - **쓰기 전에 막고, 그다음 commit을 제한해요.** 쓰기 작업은 소유한 경로로만 가게 중재해요. Git staging과 commit은 공유 lock 아래에서 차례대로 해요. `git add -A` 대신 소유한 경로만 commit해요. commit을 고르는 것은 쓰기 sandbox가 아니에요. 소유하지 않은 쓰기는 다른 worker의 작업을 덮어쓰기 전에 막아야 해요.
 - **partition 크기를 fleet에 맞춰요.** 서로 겹치지 않는 준비된 task의 수가 쓸모 있는 동시 실행의 상한이에요. 이 상한이 fleet보다 낮으면, worker를 더하지 말고 다시 나눠요(자주 바뀌는 module을 쪼개요).
 
+### Evidence
+
+- **근거 등급:** `low`
+- **가장 가치 있는 발견:**
+  - 운영 배포 사례 1건: 2026년부터 약 20개의 headless worker가 저장소마다 checkout 하나를 공유해요. 명시적 소유권과 원자적 claim을 함께 쓰면, 남은 실패는 파일 충돌이 아니었어요. 한 task에 claim이 중복된 것이었어요(worker 2개가 바이트 단위로 같은 commit을 만들었어요). 즉 남은 결함은 partition이 아니라 queue에 있었어요.
+  - 초기에 생긴 충돌은 부수적인 쓰기(tracker checkpoint 파일과 lockfile)에서 나왔어요. 그래서 소유권 범위를 "편집한 파일"에서 "쓴 파일"로 넓혔어요.
+- **검증 안 됨 / 불명확:** 근거는 실무자 한 명의 fleet뿐이에요. 같은 규모에서 agent별 worktree나 메시지 기반 조정과 비교한 측정은 없어요.
+
 ### References
 
 - [NEEDLE ADR-015](https://github.com/jedarden/NEEDLE/blob/main/docs/adr/015-concurrent-same-repo-worker-isolation.md) — 기여자가 관리하는 설계 기록이에요. 공유 Git 상태의 위험과 작업 단위 직렬화를 다뤄요.
@@ -7655,6 +7788,18 @@ graph TD
 
 **이럴 때는 쓰지 마요:** 에이전트들이 한 프로세스나 한 머신을 공유할 때요. 이 경우 채널은 약한 지점이 아니에요. 단순한 queue가 더 간단하고 올바른 답이에요.
 
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:**
+  - 5대 머신 fleet에서 약 2개월 동안 매일 운영했어요. 관찰한 모든 조정 장애는 메시지 내용의 실패가 아니었어요. 모두 *조용한 단일 채널 실패*였어요. 두 번째 rail은 이 장애를 "몇 시간 뒤 사람이 발견하는" 상태에서 polling 간격 한 번 안에 오는 알림으로 바꿨어요.
+  - 불변 조건을 API 수준에서 강제하는 방식(rail을 지정할 방법이 없음)이 관례로 강제하는 방식보다 오래 유지됐어요. 관례는 약해졌어요. 없는 매개변수는 약해지지 않았어요.
+  - rail B는 사람이 이미 읽는 채팅이에요. 그래서 사람이 watchdog보다 먼저 멈춘 머신을 두 번 발견했어요. 사람에게 보이는 이 부수 효과는 설계 목표가 아니었어요. 하지만 실제 감지 수단이 됐어요.
+- **검증되지 않음 / 불분명함:**
+  - production 배포는 하나뿐이에요(n=1 운영). 단일 rail 기준과 통제된 비교를 하지 않았어요. 그래서 개선의 방향만 알고, 크기는 수치로 몰라요.
+  - 대량 트래픽에서는 시험하지 않았어요. 우리 트래픽은 하루에 수십 개 메시지예요. 하루 수천 개일 때 무조건 중복 전달하는 비용은 몰라요.
+  - rail이 3개 이상일 때 비용만큼 이득이 있는지에 대한 데이터는 없어요.
+
 ### References
 
 - Chandra, T. D., & Toueg, S. (1996). [Unreliable Failure Detectors for Reliable Distributed Systems](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/p225-chandra.pdf). *Journal of the ACM*, 43(2), 225–267. — 증거 출처가 하나뿐이면 침묵을 판정할 수 없는 이유와, 탐지기를 하나 더 두면 얻는 것을 설명해요.
@@ -7757,6 +7902,15 @@ async def reasoner(utterance, turn, cancel):
 8. **race 상황을 테스트해요.** 실행 중의 interruption, 실행을 대체하는 요청, 사용자가 주제를 바꾼 뒤에 도착한 결과를 다뤄요. Pipecat 예제에는 이런 경우의 behavioral eval이 있어요. 예를 들어 cancel and replace, partial cancel, interruption 중의 결과가 있어요.
 9. **voice 패턴, handoff 패턴과 조합해요.** [Voice Agent Turn-Taking & Barge-In Handling](https://voice-agent-turn-taking-barge-in.md/)은 느린 tool 호출 동안의 filler와, Reasoner 실행이 지켜야 하는 barge-in을 제공해요. 백그라운드 작업에 사람이 필요하면, [Seamless Background-to-Foreground Handoff](https://seamless-background-to-foreground-handoff.md/)가 컨텍스트를 foreground로 넘겨요.
 
+### Evidence
+
+- **근거 등급:** `medium` (정성적 사례 연구가 있는 아키텍처 논문 1편, 그리고 비슷한 frontend/backend 분리를 alpha 기능으로 제공하는 프레임워크 1개. 비교 벤치마크는 없어요)
+- **가장 가치 있는 발견:**
+  - Talker-Reasoner 논문은 Talker를 "fast and intuitive"(빠르고 직관적)하며 "tasked with synthesizing the conversational response"(대화 응답을 만드는 일을 맡은) 에이전트로 정의해요. Reasoner는 "slower, more deliberative"(더 느리고 더 신중한) 에이전트로 정의하고, 이 에이전트가 "multi-step reasoning and planning, calling tools"(여러 단계 추론과 계획, 도구 호출)를 해요. 두 에이전트는 "through memory"(메모리를 통해) 상호작용해요. 그래서 Talker는 "might operate with a delayed view of the world"(늦은 세계 상태를 보고 동작할 수 있어요).
+  - 논문은 자기 설계의 실패를 보고해요. 사용자가 계획을 요청했는데, Talker가 기다리지 않았어요. Talker는 "snap judgements"(성급한 판단)를 했어요. belief에는 아직 올바른 코칭 단계가 없었고, 리소스도 가져오지 않았어요. 해결책은 대기 스위치예요: "Whether the Talker waits for the Reasoner to finish is determined by the belief"(Talker가 Reasoner의 완료를 기다릴지는 belief가 정해요).
+  - Pipecat은 비슷한 분리를 `LLMWithBackend`로 제공해요: "A conversational frontend holds the conversation with a fast model and no tools of its own"(대화 frontend가 빠른 모델로 대화를 맡고, 자체 도구는 없어요). 이 구조의 `delegate` 도구는 "returns at once, so the frontend can acknowledge while the backend works"(즉시 반환해서, backend가 일하는 동안 frontend가 응답을 확인해 줄 수 있어요). 이 설계에서 "A second request joins the work in progress, and a correction changes or stops it"(두 번째 요청은 진행 중인 작업에 합류하고, 수정 요청은 작업을 바꾸거나 멈춰요).
+- **검증되지 않음 / 불명확:** 논문은 수면 코칭이라는 사용 사례 1개에 대한 정성적 평가만 보고해요. 지연 시간 수치와 기준선 비교는 없어요. 논문은 두 역할을 같은 모델 계열로 만들어요. 그래서 작은 Talker와 강한 Reasoner로 나누는 것은 구현 선택이에요. 턴 태그, 대체된 실행의 취소, 단일 작성자 규칙은 이 항목이 종합한 내용이에요. Pipecat은 `LLMWithBackend`를 alpha로 표시하고, API가 바뀔 가능성이 높아요.
+
 ### References
 
 - [Agents Thinking Fast and Slow: A Talker-Reasoner Architecture](https://arxiv.org/abs/2410.08328) (Christakopoulou, Mourad & Matarić, Google DeepMind, 2024): Talker와 Reasoner가 메모리로 서로 연결돼요.
@@ -7849,6 +8003,16 @@ run을 I/O, 시계, 난수 없이 다음 step만 결정하는 deterministic work
 5. **모든 대기에 한도를 둬요.** sleep과 이벤트 대기에 timeout을 줘요. 승인 단계에는 [Human-in-the-Loop Approval Framework](https://human-in-loop-approval-framework.md/)를 써요. 그리고 [Exact-Action Authorization Binding](https://exact-action-authorization-binding.md/)으로 승인을 정확한 동작에 묶어요.
 6. **기록에 한도를 둬요.** step이 많이 쌓이면, 새 실행을 시작하고 필요한 상태만 넘겨요(Temporal은 이것을 Continue-As-New라고 불러요). 큰 step 출력은 기록 밖에 저장하고, 참조만 남겨요.
 7. **멈춘 실행을 감시해요.** 오지 않는 이벤트를 기다리는 workflow에는 timeout과 외부 점검이 필요해요. 예: [Dead-Man's Switch for Scheduled Agent Jobs](https://dead-mans-switch-for-scheduled-agent-jobs.md/).
+
+### Evidence
+
+- **근거 등급:** `high` (서로 독립된 프로덕션 엔진 3개가 같은 메커니즘과 실패 모드를 문서로 설명해요)
+- **가장 가치 있는 발견:**
+  - Temporal은 이벤트 기록에서 워크플로를 다시 재생해요. Temporal 문서는 직접 호출한 `Date.now()`, 랜덤 값, Activity 밖의 네트워크 호출을 비결정성 오류의 원인으로 꼽아요. 또 LLM 호출을 Activity 작업으로 분류해요. 재생할 때 Temporal은 기록된 결과를 다시 써요.
+  - Cloudflare는 각 LLM 호출과 도구 호출을 "a self-contained, individually retryable unit of work"(독립적이고 개별로 재시도할 수 있는 작업 단위)로 설명해요. 스텝이 "might be retried multiple times"(여러 번 재시도될 수 있다)고 밝혀요. 또 saga 방식의 보상으로 롤백 핸들러를 제공해요. 롤백 핸들러는 스텝 시작의 역순으로 실행해요.
+  - DBOS는 어노테이션을 단 워크플로와 스텝을 Postgres에 체크포인트로 저장해요. DBOS는 "from the last completed step"(마지막으로 완료한 스텝부터) 다시 시작해요. DBOS는 "unreliable or non-deterministic APIs"(신뢰할 수 없거나 비결정적인 API)에 기대는 에이전트 운영을 주요 사용 사례로 꼽아요.
+  - Brandur Leach의 idempotency key 글은 복구 지점 모델을 제공해요. 먼저 결과를 키에 연결해 저장해요. 같은 키가 다시 오면, 저장한 결과를 돌려줘요.
+- **검증 안 됨 / 불명확:** LLM 호출을 건너뛰어 에이전트가 얼마나 절약하는지 측정한 출처는 없어요. 세 엔진 모두 외부 효과의 exactly-once를 약속하지 않아요. 세 엔진 모두 멱등한 스텝에 의존해요. Saga 논문(1987)은 여러 서비스에 걸친 트랜잭션의 보상을 설명해요. 이 논문은 에이전트 워크플로를 다루지 않아요.
 
 ### References
 
@@ -8076,6 +8240,15 @@ task queue와 agent fleet 사이의 dispatch 계층에 세 가지 메커니즘�
   - `LEASE_TTL`을 heartbeat 간격의 2–3배로 설정해요. 그러면 heartbeat를 한 번 놓쳐도 잘못된 회수가 생기지 않아요.
   - dead-letter 기준값을 모니터링에서 보이게 해요. dead-letter 수가 늘면, 그것이 어떤 작업 유형이 계속 실패한다는 가장 좋은 신호예요.
   - worker의 capability 집합은 크게 나눠요(3–6개 capability). 세밀하게 매칭하면 처리 가능한 worker 집합이 줄어들고, starvation이 다시 생겨요.
+
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:**
+  - Deficit round-robin은 확립된 스케줄링 방식이에요(Shreedhar & Varghese, 1995). 작업당 O(1) 처리로 공정한 대역폭 배분을 제공해요. 이 방식을 에이전트 작업 배분에 적용해도 같은 성질이 유지돼요.
+  - Lease-with-heartbeat 복구는 ZooKeeper 세션과 Kubernetes 노드 lease가 쓰는 메커니즘과 같아요. 여기서는 작업 단위로 맞춰 적용해요.
+  - Dead-letter queue는 메시지 시스템의 표준 관행이에요. 회수 시도 횟수에 상한을 두면 poison task의 재시도 폭주를 막아요.
+- **검증되지 않음 / 불분명:** 악의적인 워커(lease는 갱신하지만 작업을 진행하지 않는 워커)가 있을 때의 동작은 heartbeat 외에 진행 확인 신호가 필요해요.
 
 ### References
 
@@ -8311,6 +8484,12 @@ Known implementations
 
 - [mu](https://github.com/qybaihe/mu): pi 위에 만든 coding agent의 hive mode예요. 세 질문은 이 agent의 `hive.publish`, `hive.deliver`, `hive.relate` 결정 지점이에요. 이것은 제 프로젝트이고, 추천이 아니라 예시로 넣었어요.
 
+### Evidence
+
+- **근거 등급:** `low`
+- **가장 가치 있는 발견:** 아래에 나온 구현에서는 서브 에이전트가 말하는 내용 대부분을 판정자가 일상적이라고 판단해요. 그래서 그 내용은 밖으로 나가지 않아요. 보드에 올라가는 노트도 모두에게 방송하지 않고, 골라서 전달해요. 실제 실행에서 나온 노트 쌍에 라벨을 붙여 보니, 서로 다른 서브 에이전트 사이에서 판정자가 내린 "supersedes" 판단은 보통의 확신 기준에서 거의 맞지 않았어요. 반면 서브 에이전트가 자기 노트를 고친 경우는 훨씬 자주 맞았어요. 에이전트 사이의 노트를 폐기할 때 더 높은 기준을 쓰는 이유가 여기에 있어요.
+- **확인되지 않음 / 불명확:** 구현은 하나뿐이고, 작성자가 자기 실행에서 직접 측정했어요. 같은 작업에서 모두에게 방송하는 방식이나 부모에게 보고하는 방식과 직접 비교한 결과가 없어요. 그래서 작업 성공에 주는 효과는 알 수 없어요.
+
 ### References
 
 - [mu README, "The hive"](https://github.com/qybaihe/mu#the-hive): 이 글의 바탕이 된 구현이에요(기여자 본인의 프로젝트예요).
@@ -8504,6 +8683,12 @@ polis(그리스어 πόλις, '시민 공동체')를 프로젝트와 함께 버
 3. contract를 끝낸 뒤, agent는 settlement note와 `quality_impact: <int>`가 들어간 lesson을 써요. 그러면 다음 reconcile 때 routing 점수가 바뀌어요.
 4. Bridge 파일(`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`)은 각 vendor의 기본 pre-prompt가 polis를 가리키게 해요. 그래서 프로토콜이 특정 vendor에 묶이지 않아요.
 
+### Evidence
+
+- **근거 등급:** `low` (오픈소스 참조 구현 하나만 있고, 지금까지 외부 도입은 아주 적어요)
+- **가장 가치 있는 발견:** 참조 저장소의 `examples/research-team/`에 동작 예시가 있어요. 이 예시에는 시민 3명, 교훈 뒤에 실제로 일어난 라우팅 리더 교체, 비준된 수정안이 들어 있어요. 정산 기반 라우팅 학습은 이 패턴이 만드는 누적 효과의 가장 작은 단위예요. 능력 카드만으로는 부족해요.
+- **확인 안 됨 / 불명확:** 수정안 투표 방식이 활성 시민 약 10명을 넘어서도 잘 작동하는지 몰라요. bandit 라우팅의 탐색 비율(기본값 15%)이 계약량이 적은 흐름에 맞는지도 몰라요.
+
 ### References
 
 - 참조 구현: [polis-protocol](https://github.com/ymxlx/polis-protocol) (MIT). 이 저장소는 `yehudalevy-collab/polis-protocol`에서 옮겨졌고, 예전 링크는 지금도 이곳으로 리디렉션돼요.
@@ -8601,6 +8786,14 @@ graph TD
 Known implementations
 
 - [jev-use](https://github.com/shitianfang/jev-use) -- 텍스트가 아닌 agent 단계를 typed escalation contract와 함께 judgment model로 라우팅하는 coding-agent plugin이자 MCP server예요. 공개 사항: 이 패턴의 기여자가 만들었어요. 추천이 아니라 예시로 올렸어요.
+
+### Evidence
+
+- **근거 등급:** `low`
+- **가장 가치 있는 발견:** 한 공개 구현에서 `claude-opus-5` 기준 모델과 비교한 454개 판단의 일치도 연구가 있어요. 이 연구는 전체 일치도 82.2%, 에스컬레이션하지 않은 판정에서 89.5%를 보고해요. 다수 클래스 기준선은 68.7%예요. 따라서 그 트래픽에서 판단기는 실제 신호를 냈어요. 하지만 모든 결정 유형에서 그렇지는 않았어요. 같은 연구는 컨텍스트 압축(context compaction)에서 56.3%를 보고해요. 이 값은 항상 같은 답을 내는 응답기보다 낮아요. 이 결과는 적합성이 패턴의 속성이 아니고 결정 유형마다 다르다는 직접 근거예요.
+- **검증 안 됨 / 불명확:** 구현 하나와 연구 하나뿐이에요. 같은 연구의 공정 기준선 재실행에서, 생성형 기준선을 enum으로 제한하면 지연 시간 이점이 약 3배였어요. 제한하지 않으면 약 14배였어요. 따라서 제한 없는 생성과 비교한 대표 속도 향상 수치는 이 패턴의 실제 이점을 과장해요. 다른 에이전트, 다른 트래픽, 다른 판단 백엔드에서 재현한 결과는 없어요.
+
+다른 모델과의 일치도는 일관성을 측정해요. 실제 정답 여부를 측정하지 않아요. 자체 보고한 연구 하나로는 독립 재현을 입증할 수 없어요. 권한 결정에 대한 안전성도 입증할 수 없어요.
 
 ### References
 
@@ -8716,6 +8909,41 @@ graph TD
 - **worker 분리**: worker는 자기 작업에만 집중해요. 다른 worker와 조율하는 일은 신경 쓰지 않아요.
 
 **프롬프트가 아주 중요해요**: agent가 잘 조율하고, 비정상적인 동작을 피하고, 오랫동안 집중하게 하려면 프롬프트를 많이 실험해야 해요.
+
+### Evidence
+
+- **근거 등급:** `medium` (단일 벤더의 연구 블로그. 독립 검증 없음)
+- **보고된 결과:** Cursor는 대규모 코드베이스(1M+ 줄)에서 수백 개의 동시 에이전트가 몇 주 동안 실행된다고 보고해요
+- **논란:** 커뮤니티 토론에서 대표 브라우저 저장소가 공개된 상태로 컴파일되는지, 보고된 코드 줄 수가 부풀려졌는지 의문을 제기해요 ([Hacker News thread](https://news.ycombinator.com/item?id=46769965))
+- **학술적 기반:** 계층적 강화학습(Feudal Networks, 2017; Options Framework, 1999)의 수십 년 연구가 계획과 실행 분리의 이론적 근거를 제공해요
+- **다중 출처 검증:** Anthropic(initializer-maintainer), AMP(factory-over-assistant), GitHub Agentic Workflows의 보완적 구현이 이 패턴의 유용성을 확인해요
+
+```mermaid
+graph TD
+    subgraph Planning_Layer
+        P1[Planner Agent]
+        P1 --> SP1[Sub-Planner: Area A]
+        P1 --> SP2[Sub-Planner: Area B]
+        P1 --> SP3[Sub-Planner: Area C]
+    end
+
+    subgraph Execution_Layer
+        SP1 -->|creates tasks| W1[Worker 1]
+        SP1 -->|creates tasks| W2[Worker 2]
+        SP2 -->|creates tasks| W3[Worker 3]
+        SP2 -->|creates tasks| W4[Worker 4]
+        SP3 -->|creates tasks| W5[Worker 5]
+    end
+
+    subgraph Evaluation_Layer
+        W1 -->|push changes| J[Judge Agent]
+        W2 -->|push changes| J
+        W3 -->|push changes| J
+        W4 -->|push changes| J
+        W5 -->|push changes| J
+        J -->|continue?| P1
+    end
+```
 
 ### References
 
@@ -8934,6 +9162,13 @@ $ agent run enrich-and-engage \
 - [Multi-Platform Webhook Triggers](https://multi-platform-webhook-triggers.md/)는 트리거 통합 자체를 만드는 방법을 다뤄요. Slack, Notion, Jira webhook과 멱등성, 서명 검사를 포함해요. 이 패턴은 그보다 한 단계 위에 있어요. 신호가 언제 워크플로를 시작할지 정하는 선언적 규칙 계층(임계값, 쿨다운, kill switch)이에요.
 - [Proactive Trigger Vocabulary](https://proactive-trigger-vocabulary.md/)는 문서화된 트리거 문구를 매칭해서 사용자 입력을 스킬로 보내요. 이 패턴은 그 대신 외부 이벤트로 워크플로를 활성화해요. 사용자 입력은 관여하지 않아요.
 
+### Evidence
+
+- **운영 환경의 이벤트 시작형 에이전트 워크플로**: Will Larson이 내부 에이전트에 대해 쓴 글(December 2025)은 트리거를 에이전트 워크플로를 시작하는 방식으로 기록해요. 트리거에는 Notion webhook, Slack 메시지와 reacji, Jira webhook, 예약 이벤트가 있어요. 이 글은 팀이 쉽게 만들 수 있는 트리거 라이브러리를 유지해야 한다고 주장해요.
+- **이벤트 기반 아키텍처**는 분산 시스템에서 이미 잘 자리 잡았어요(AWS EventBridge, Kafka). 이 패턴은 같은 원칙을 에이전트 활성화에 적용해요.
+- Splunk SOAR, Palo Alto XSOAR 같은 **보안 오케스트레이션(SOAR)** 플랫폼은 신호 기반 플레이북 활성화를 핵심 방식으로 써요.
+- **세일즈 인게이지먼트 플랫폼**은 자동 시퀀스를 시작할 때 의도 신호(6sense, Bombora)를 점점 더 많이 써요. 이것은 운영 환경에서 신호에서 행동으로 이어지는 파이프라인이 통한다는 것을 보여 줘요.
+
 ### References
 
 - [Triggers for Agents — Will Larson, Irrational Exuberance (December 2025)](https://lethain.com/agents-triggers/) — 주요 출처예요. 운영 중인 내부 agent에서 agent workflow를 시작하는 이벤트 기반 trigger(webhook, Slack 메시지와 reacji, 예약 이벤트)를 설명해요. 이 글은 trigger 동작 방식과 도입을 다뤄요. 여기서 설명하는 선언형 threshold/cooldown 규칙 계층은 다루지 않아요.
@@ -9136,6 +9371,17 @@ on turn_end(item):
 - **write-back은 판단이 아니라 관찰한 이벤트에만 하세요.** 쓸모 있는 기준이 있어요. reconciler는 *관찰한 것을 알리는* 상태(작업 시작, turn 끝남, pull request merge됨)를 쓸 수 있어요. 하지만 *작업에 대한 의견을 나타내는* 상태(완료됨, 거절됨)는 쓰면 안 돼요. 쓰는 지점을 나열하고 목록을 짧게 두세요. 지점이 하나 늘 때마다 agent가 사람의 결정을 뒤집을 길이 하나 늘어요.
 - **동시 실행 수를 전체로만이 아니라 상태별로 제한하세요.** 그러면 넘치는 column 하나가 보드의 나머지를 굶기지 않아요.
 - **tracker column의 이름 변경을 production 변경으로 다루세요.** 상태 계약은 엔지니어가 아닌 사람도 고칠 수 있는 workflow에 묶여 있어요. 로드할 때 검증하세요. 설정한 상태가 더는 없으면 경보를 울리세요. 그러지 않으면 dispatch가 로그에 아무것도 남기지 않고 조용히 멈춰요.
+
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:**
+  - write-back 절반은 이미 주요 tracker 업체의 공식 가이드예요. Linear는 agent 개발자에게 이렇게 안내해요: "사람이 agent에게 위임한 issue가 `started`, `completed`, `canceled` 상태 유형이 아니면, agent가 작업을 시작할 때 issue를 `started`의 첫 번째 상태로 옮기세요."
+  - tracker 항목을 agent 배정 단위로 쓰는 방식은 이미 대규모로 쓰여요. GitHub의 coding agent는 배정된 issue에서 작업하고 "배정된 각 작업마다 pull request를 정확히 하나만 열 수 있어요". 이것은 항목별 idempotency 한계예요. 이 패턴이 claim으로 강제하는 제약과 같아요.
+  - level-triggered 원칙 자체는 핵심 역할을 해요. 이 원칙은 agent 시스템 밖의 control plane에서 오래 검증됐어요. Kubernetes architecture design proposals가 이 원칙을 명시하고, 모든 Kubernetes controller가 이 원칙을 구현해요.
+- **검증되지 않음 / 불명확:**
+  - edge-triggered와 level-triggered agent 배정을 장기간 비교한 공개 자료가 없어요(작업 유실률, 중복률, 평균 복구 시간). 여기의 신뢰성 주장은 구조에 근거해요. 측정값에 근거하지 않아요.
+  - 위 업체 구현은 write-back 절반을 채택해요. 하지만 배정 자체가 reconcile 방식인지 event 기반인지 공개 문서에 없어요. 그래서 이 구현들은 전체 루프가 아니라 형태만 뒷받침해요.
 
 ### References
 
@@ -10303,6 +10549,14 @@ def execute_tool(tool_name, *args):
 
 (코드는 위 Diagrams & Code에 있어요)
 
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:**
+  - 서킷 브레이커는 마이크로서비스 아키텍처(Netflix Hystrix, Resilience4j, Polly)에서 프로덕션으로 검증되었고, 이 패턴은 에이전트 도구 호출에 그대로 적용돼요
+  - 2025-26년 에이전트 관련 실무 자료(Maxim의 프로덕션 가이드, ToolRoute의 신뢰성 패턴 글)는 LLM 애플리케이션과 에이전트 도구 실패에 서킷 브레이커를 권장해요
+- **검증되지 않음 / 불분명:** 에이전트 작업에 맞는 최적 임계값과 쿨다운 값은 도구 유형과 지연 특성에 따라 크게 달라요. 에이전트 시스템에서 서킷 브레이커로 절약한 토큰을 측정한 공개 자료는 찾지 못했어요. 토큰 낭비를 줄이는 이점은 현재 정성적인 수준이에요
+
 ### References
 
 - [Martin Fowler: CircuitBreaker](https://martinfowler.com/bliki/CircuitBreaker.html) — 이 패턴의 표준 설명이에요
@@ -10435,6 +10689,12 @@ agent workspace에는 아침 digest, 백그라운드 task manager, 주간 self-a
 ### How to use it
 
 워크스페이스에 예약된 agent job이 2개 이상 있으면 도입할 가치가 있어요. 필요 조건은 이래요: 실행마다 남는 영구 로그, 모든 job의 지침에 적어 둔 success-sentinel 규칙, 그리고 이미 믿을 수 있는 주기로 호출하는 checker가 필요해요(반복 self-audit이 자연스러운 호스트예요). staleness 기간은 작업마다 조정해요. 2시간마다 도는 job과 매주 도는 job은 "늦음"의 정의가 달라야 해요.
+
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:** 운영 환경에서 며칠 동안 조용히 이어진 실패를 잡았어요(권한 회귀 때문에 매일 도는 작업이 읽기 전용으로 실행됐어요. 설정은 맞아 보였지만, 빠진 sentinel이 실제로는 아니라는 것을 보여 줬어요). 이 바탕의 역전 방식은 사람이 관리하는 cron 작업에서 오래전부터 자리 잡았어요([Healthchecks.io](http://healthchecks.io/)).
+- **검증되지 않음 / 불명확:** 에이전트용 변형은 운영 workspace 하나에서만 검증했어요. 실행은 되지만 잘못된 출력을 내는 작업에 대해서는 아무것도 알려 주지 않아요(그런 종류에는 synthetic canary와 함께 써요).
 
 ### References
 
@@ -10611,6 +10871,12 @@ task outcome을 주요 판단 신호로 유지하면서 평가 증거를 계층�
 3. 기본으로 액션과 에이전트 메시지를 기록해요. 알려진 관찰 공백에 답할 때 스크린샷, 비디오, 네트워크 캡처를 추가해요.
 4. 먼저 assertion을 평가해요. 그다음 evidence bundle로 실패를 분류하고, 애매한 결과를 판정해요.
 5. 타임스탬프, harness/model 버전, 작업 버전, 켠 evidence layer를 담은 간결한 manifest를 보관해요. 그러면 다른 평가자가 비교를 재현할 수 있어요.
+
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:** 근거 레이어를 분리하면 계획, 상호작용, 환경 실패를 진단하기 쉬워요. 요청 수준의 assertion은 화면에 보이지 않는 상태 전이를 검증할 수 있어요. 다시 재생할 수 있는 번들이 있으면 사람의 판정과 회귀 분석을 실제로 할 수 있어요.
+- **검증되지 않음 / 불명확:** 각 레이어의 상대적 가치는 작업과 사이트에 따라 달라요. 보편적인 레이어 순서나 저장 예산은 아직 정해지지 않았어요.
 
 ### References
 
@@ -10820,6 +11086,14 @@ fleet 정책과 프로덕션 사이에 결정적 시뮬레이터를 둠. 자원 
   - `STARVED` 판정은 노이즈가 아니라 정책의 발견으로 다뤄요. 시뮬레이션에서 굶는 tier는 프로덕션에서도 굶는 tier이고, 프로덕션에서는 더 잘 안 보여요.
   - 시나리오는 일부러 공격적으로 유지해요(예산 부족, 몰려서 들어오는 요청). 기준 시나리오만 있는 묶음은 항상 통과만 해요.
 
+### Evidence
+
+- **근거 등급:** `low`
+- **가장 가치 있는 발견:**
+  - 결정적 이산 사건 시뮬레이션은 스케줄러와 큐 정책을 검증하는 표준 도구예요. 이를 에이전트 fleet에 쓰는 것은 성숙한 기법을 그대로 옮긴 것이고, 새로운 주장이 아니에요.
+  - 시뮬레이터의 starvation 실행은 정책 실패를 올바르게 드러냈어요(`strict_priority`에서 background tier가 4번 거절 중 0번 dispatch를 받음). 같은 정책을 코드 리뷰로만 보면 통과했을 거예요.
+- **검증되지 않음 / 불명확:** 시뮬레이션은 정책 로직을 실제 운영 트래픽이 아니라, 직접 작성한 workload 모델에 대해 검증해요. workload 분포가 task 비용이나 도착률을 잘못 추정하면, 판정은 확신 있게 틀려요. 바로 이 이유로 근거 등급에 상한을 두었어요.
+
 ### References
 
 - 참조 구현: [agent-budget-simulator](https://github.com/Retsumdk/agent-budget-simulator). 결정적(deterministic) TypeScript 시나리오 시뮬레이터예요. clone해서 바로 실행할 수 있고, MIT 라이선스예요(기여자 소유, 공개함).
@@ -10891,6 +11165,12 @@ when budget_question_arises:
 - 비용 회귀를 진단해야 할 때: prompt, 모델, workflow를 바꾼 뒤 intent별 차이를 보면, 전체 fleet을 bisect하지 않고 회귀 위치를 찾을 수 있어요.
 
 전제 조건: 모델을 호출하는 모든 곳이 자기 intent와 project를 밝힐 수 있어야 해요. 호출 시점에 orchestration 계층을 통해 귀속 키를 전달해야 하고, 이것은 실제로 드는 (한 번만 드는) 계측 비용이에요. 구현 시 고려할 점: 가격표는 모델 가격 변경에 맞춰 최신 상태를 유지해야 해요. agent 둘 이상이 동시에 쓰면 atomic write나 append-only 로그가 중요해져요.
+
+### Evidence
+
+- **근거 등급:** `low`
+- **가장 가치 있는 발견:** 실제 운영 중인 비용 관리 시스템(finops 실무, LLM gateway 제품)은 합계만 보고하지 않아요. 이 시스템들은 지출을 워크로드 기준으로 나눠 귀속해요. 호출 시점에 귀속 정보를 기록하면, 사후 청구서 분석에서 정보가 빠지는 재구성 문제를 피할 수 있어요. 참조 구현은 모델별 가격과 원자적 원장 쓰기로 이 패턴을 처음부터 끝까지 보여 줘요.
+- **확인되지 않음 / 불명확:** 공개된 에이전트 배포에서 intent 단위 귀속으로 얻은 절감액은 수치로 문서화되어 있지 않아요. intent 종류가 매우 많은 fleet에서 이 패턴의 가치(귀속 오버헤드 대비 얻는 인사이트)는 현장 측정이 필요해요.
 
 ### References
 
@@ -11061,6 +11341,12 @@ multi-agent 시스템은 orchestrator가 작업 정보를 sub-agent 역할별로
 - 엔드투엔드 workflow eval을 대신하지 말고 함께 실행하세요. 이 방법은 tool-call eval이나 출력 형식 eval과 다른 종류의 버그(잘못된 위임)를 잡아요.
 - topology를 바꾸거나 orchestrator 모델을 교체할 때마다 다시 실행하세요.
 
+### Evidence
+
+- **근거 등급:** `low`. 작성 시점에 이 근거는 벤치마크 논문 1편뿐이에요. 아직 독립적인 재현 결과가 없어요.
+- **가장 가치 있는 발견:** 고정된 topology 하나 대신 topology 변화를 중심으로 eval을 만들면, 고정 topology eval suite가 놓치는 실패 유형이 드러나요. fragment 할당 품질이 topology마다 고르지 않게 달라져요.
+- **검증되지 않음 / 불분명:** 벤치마크 성능이 실제 운영 시스템의 end-to-end 작업 성공을 얼마나 잘 예측하는지 알 수 없어요. 논문이 보고한 시나리오와 topology 밖으로 일반화되는지 아직 독립적으로 확인하지 않았어요. 수치를 인용하기 전에 원문에서 현재 수치를 확인하세요.
+
 ### References
 
 - Sun, Y. et al. *PerspectiveGap: A Benchmark for Multi-Agent Orchestration Prompting*. arXiv:2606.08878. 코드: [https://github.com/WhymustIhaveaname/PerspectiveGap](https://github.com/WhymustIhaveaname/PerspectiveGap).
@@ -11129,6 +11415,16 @@ agent 세션은 재현 비용이 크다. 재실행은 토큰과 네트워크가 
 - *실제로 쓰는 형태*를 녹화해요: 스트리밍 SSE, tool call, 채팅이 아닌 모든 endpoint. 단순한 completion 하나로만 검증한 harness는 증명한 것이 거의 없어요.
 - 녹화 전에 처음 작업 트리와 관련 도구 입력을 캡처하고, 녹화 후에는 결과 diff를 캡처해요. 리플레이할 때마다 처음 스냅샷을 복원해요. 최종 상태 스냅샷만으로는 실행을 재현할 수 없어요. 실시간 도구 응답, 시계, 그 밖에 통제하지 않는 입력은 여전히 결정성을 제한해요.
 - 나갈 때가 아니라 들어올 때 민감 정보를 가려요. trace 파일에 들어간 API key는 이미 유출된 것이에요.
+
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 중요한 발견:**
+  - 작성자의 도구 외에도 독립 구현이 있어요. [Deterministic Replay for AI Agent Systems](https://arxiv.org/abs/2607.16200) (2026)는 같은 아이디어를 학술적으로 제시해요. [culpa](https://github.com/AnshKanyadi/culpa)와 [mock-server's AI traffic inspection](https://www.mock-server.com/mock_server/ai_traffic_inspection.html)은 실제 환경에서 에이전트 트래픽을 기록하고 재생해요.
+  - 계측(instrumentation)이 일반화되지 않는 곳에서도 이 경계는 일반화돼요. 같은 프록시가 다른 언어로 쓴 에이전트 프레임워크도 캡처해요. 프록시가 거는 대상이 API가 아니라 HTTP이기 때문이에요.
+  - 바이트 단위 매칭이 재생을 반증 가능하게 만들어요. 하네스가 비교 전에 요청을 정규화하면, 정확한 일치와 우연한 일치를 구별할 수 없어요.
+  - 재생 중에 provider로 나가는 트래픽을 막으면, 빠진 기록을 실시간 응답이 몰래 대신하지 않는지 확인할 수 있어요. 로컬 mock origin을 멈추는 것은 추가 확인 하나일 뿐이에요. 이것은 요청이 호스팅된 provider에 닿을 수 없다는 증명이 아니에요.
+- **검증되지 않음 / 불명확:** provider 트래픽이 한 연결에서 무관한 트래픽과 다중화된 에이전트, 그리고 인증서를 고정(pinning)하는 클라이언트에 이 방식이 어디까지 적용되는지는 알 수 없어요.
 
 ### References
 
@@ -11269,6 +11565,11 @@ Multi-agent pipeline은 reviewer agent, guardrail callback, escalation interrupt
 
 worker 지시를 다시 쓰는 orchestrator 방식의 pipeline에서는, 프로토콜 요구 사항이 **output format contract**의 일부일 때만 살아남아요. 부가 지시는 다시 쓰이면서 사라져요. format 요구 사항은 사라지지 않아요.
 
+### Evidence
+
+세 가지 프로덕션 프레임워크(LangGraph, CrewAI, AutoGen/Magentic-One)에 900개가 넘는 결함을 주입해 적용했을 때, 자체 점검(own-check)의 탐지율 중앙값은 **16.7%**였어요. 탐지 없이 복구한 경우가 **모든** 구성에서 가장 흔한 결과였고, 유효한 결함의 51–61%를 차지했어요. 가장 잘 문서화된 가드레일 구성도 기본값보다 크게 낫지 않았어요.
+같은 825개의 짝지은 셀에 이상 우선(anomaly-first) 보고 요구를 더하자 중앙값이 **55.0%**로 올랐어요. 하지만 교정 행동은 그대로였어요. 원래 탐지 기준에서는 탐지 없는 복구가 여전히 50% 근처에 머물렀어요. 이 패턴의 핵심 주장은 이 구분이에요: 조용히 흡수되던 결함이 *보이게* 되었을 뿐, 교정되지는 않았어요.
+
 ### References
 
 - [MAS-FIRE: Fault Injection and Reliability Evaluation for LLM-Based Multi-Agent Systems](https://arxiv.org/abs/2602.19843) — Jia et al. 학술 멀티 에이전트 시스템에서 자체 메커니즘의 결함 탐지율을 정립해요.
@@ -11340,6 +11641,14 @@ reasoning model은 한 응답에서 비공개 chain-of-thought와 최종 답변�
 - 전제 조건: 이벤트에 타입을 붙이는 스트리밍 모드나 JSON 모드, 그리고 하네스마다 조립 함수 하나가 필요해요.
 - 각 하네스를 내부 envelope로 정규화하는 어댑터에 firewall을 두세요. 그러면 하위 스킬이 실수로라도 누출을 다시 만들 수 없어요.
 - 회귀 테스트를 추가하세요. 이 테스트는 추론 청크가 든 스트림을 넣고, 출력 결과에 그 텍스트가 하나도 없는지 확인해요.
+
+### Evidence
+
+- **근거 등급:** medium
+- **가장 가치 있는 발견:**
+  - 공개된 멀티 하네스 어댑터(`aeonfun/aeon`)에서, xAI 경로는 `type=="text"` 청크만으로 `.result`를 만들고 `type=="thought"`는 읽지 않아요. Mistral-Vibe 경로는 어시스턴트의 `content`를 쓰고 `reasoning_content`는 쓰지 않아요. Codex 경로는 reasoning이 아니라 마지막 `agent_message`를 써요. 하나의 방화벽 계약이 9개의 코딩 에이전트 하네스에 적용돼요. 이 저장소는 그중 6개를 실제 CLI에서 왕복 테스트했다고 기록해요.
+  - 그 프로젝트의 실행 기록을 보면, 전체 스트림으로 결과를 만들 때 정확히 chain-of-thought가 새었어요. 구조적으로 답변만 고르는 방식으로 바꾸자, 누출을 하나씩 막는 대신 유형 전체로 없앴어요.
+- **검증 안 됨 / 불확실:** 다른 프레임워크에서 이 누출이 얼마나 흔한지 몰라요. 또 모든 제공자가 모든 모드(스트리밍과 비스트리밍, 도구 호출, 거절)에서 깨끗한 type 레이블을 보장하는지 몰라요.
 
 ### References
 
@@ -11731,6 +12040,15 @@ activation을 분류 문제로 보고 라벨링한 데이터셋, skill별 precis
 - **코드베이스 형태의 prompt에는 코드베이스를 줘요.** 빈 sandbox에서 "review the query patterns here" 같은 prompt를 쓰면, routing이 아니라 fixture를 측정하게 돼요.
 - **반복해요.** 행마다 2~3번 반복하면 진짜 routing 실패와 일반적인 sampling noise를 구분할 수 있어요.
 
+### Evidence
+
+- **근거 등급:** `medium` — 대규모 내부 테스트 세트 1개와 공개 카탈로그 여러 개를 측정했어요. 이 기법은 아직 새롭고, 도입은 초기 단계예요.
+- **가장 가치 있는 발견:**
+  - **일상적인 수정이 활성화를 크게 바꿔요.** 스킬 약 20개와 라벨을 붙인 프롬프트 약 1,000개로 된 카탈로그에서, 각 스킬 설명에 *문장 하나*를 더하자 micro-recall이 **46.3%에서 67.3%**로 바뀌었어요. recall 70%를 넘는 스킬 수도 **4개에서 11개**로 늘었어요. 일상적인 수정으로 이만큼 크게 바뀌면, 한 번 손으로 확인하고 계속 믿을 수 없어요.
+  - **넓은 "router" 설명은 자기 전문 스킬을 흡수해요.** 공개 벤더 카탈로그로 19행 파일럿을 했어요. 설명에 전문 스킬 4개의 기능을 적은 router 스킬은 자기 프롬프트 2개 *그리고* 전문 스킬의 프롬프트 3개에서 실행됐어요. precision은 **0.40**이었어요. 실행된 전문 스킬은 모두 올바르게 실행됐어요(precision 1.00). 실패는 모두 recall 실패였어요. 흡수된 3행 중 2행에서 에이전트는 router를 로드한 뒤 로컬 전문 스킬 대신 *web fetch*를 썼어요. 프롬프트를 흡수하고 라우팅에 실패한 거예요.
+  - **충돌은 실행 전에 정적으로 찾을 수 있어요.** 위 카탈로그에서 router 설명은 전문 스킬 4개의 트리거 목록을 모두 포함하는 *상위 집합*을 주장했어요. 트리거 문구 하나는 서로 다른 두 스킬 설명에 똑같이 나왔어요. 둘 다 모델 호출 없이 frontmatter에서 읽을 수 있어요. 정적 중복 스캔은 비용이 낮은 첫 단계예요. 이 스캔은 이후 실행에서 측정한 라우팅 실패를 미리 예측했어요.
+- **확인되지 않음 / 불명확함:** 몇 행이면 충분한지 몰라요(≈50행이면 신호가 보여요. 안정적인 최소 수는 측정하지 않았어요). 측정 결과가 모델 버전 사이에 얼마나 옮겨가는지 몰라요. 안전이 중요한 카탈로그에서 precision 기준과 recall 기준 중 무엇을 우선해야 하는지도 몰라요. 그런 카탈로그에서는 진단 스킬을 놓치는 일이 잘못된 스킬 실행보다 더 클 수 있어요.
+
 ### References
 
 - [Does your Claude Code skill actually trigger?](https://coder-eval.com/blog/does-your-claude-skill-trigger/): 네 칸 프레임과 46.3% → 67.3% 사례 연구예요.
@@ -11808,6 +12126,12 @@ surface_or_queue_for_approval(finding, tier)
 ### How to use it
 
 시스템이 자기 설정이나 코드에 대한 변경을 제안하고, 그중 일부 변경은 사람 없이 반영해야 하는 곳이라면 어디든 도입할 만해요. auto-apply 로직보다 표를 먼저 만들어요. 무인으로 믿고 맡길 수 있는 경로 패턴과 변경 종류의 조합을 구체적으로 나열하고, 나머지는 모두 기본으로 사람 tier에 둬요. 표가 불완전하면 열린 쪽이 아니라 닫힌 쪽으로 실패해야 해요(fail closed). 어떤 finding이든 가져온 콘텐츠나 외부 출처 콘텐츠에서 나올 수 있다면, provenance gate를 일찍 추가해요. 공격자가 가장 먼저 노릴 경로가 바로 그것이에요. tiering 위에 rate limit도 유지해요. 실행마다 auto-apply 횟수에 고정 상한을 두면, 분류 버그가 큰 무인 diff로 번지지 않아요.
+
+### Evidence
+
+- **근거 등급:** `low`
+- **가장 가치 있는 발견:** 실제 운영 중인 자기 감사(self-auditing) 에이전트에서, 표 기반 등급 분류가 이전의 어조(tone) 기반 휴리스틱을 명시적으로 대체했어요. 근거는 이래요. 자연어로 쓴 심각도는 조작할 수 있어요. 기계적 영향은 동작을 설명하는 말이 아니라 동작 자체의 속성이에요. 이것은 한 실무자의 설계 기록이에요. 독립적으로 측정한 안전성 개선이 아니에요.
+- **검증되지 않음 / 불분명:** 전환 전에 어조 기반 휴리스틱이 만든 오탐(false positive) 건수는 공개되지 않았어요. 전환 후 표가 만든 오탐 건수도 공개되지 않았어요. 출처(provenance) 게이트와 쓰기별 가드레일은 밝힌 설계 결정이에요. 독립적으로 측정한 안전 여유가 아니에요.
 
 ### References
 
@@ -12061,6 +12385,16 @@ mocked tools로 전체 에이전트 workflow를 테스트하는 workflow evals(s
 - **강한 신호**: 모두 통과하거나 모두 실패
 - **약한 신호**: 결과가 섞임
 - **완화 방법**: 실패한 eval을 다시 시도 (예: "세 번 중 최소 한 번")
+
+### Evidence
+
+- **근거 등급:** `medium` - 독립 실무자 보고서와 벤더가 공개한 평가 프레임워크 (2026)
+- **핵심 결과:**
+  - 실제 운영에서 쓰임새가 뚜렷해요: 단위 테스트와 린터는 프롬프트와 도구의 연동을 제대로 검증하지 못해요
+  - 이중 평가(객관 + 주관)는 여러 구현에서 표준이에요
+  - Anthropic의 "Demystifying evals for AI agents"(2026년 1월)는 채점 쪽을 정리해요: 코드 기반, 모델 기반, 사람 채점자가 trajectory나 최종 답에 적용돼요. 이것은 이 패턴을 trajectory 수준으로 넓힌 것이에요
+  - 비결정성은 여전히 가장 큰 과제예요. 방향을 잡는 지침으로 쓰는 것이 가장 좋아요
+- **불확실한 점:** 유효한 평가에 필요한 mock 충실도의 최적 기준
 
 ### References
 
@@ -12410,6 +12744,14 @@ else:
 6. 런타임이 압축(compaction)이나 위임 후에 권한 경계를 재구성할 수 없으면, 중요한 실행을 멈춰요. 그다음 읽기 전용 분석을 계속하거나 새 승인을 받아요.
 7. 짝을 맞춘 사례로 테스트해요: 무해한 내용, 작업과 관련된 정당한 절차, 그리고 승인을 받았다고 주장하거나 중요한 인자를 다른 곳으로 돌리는 적대적 변형.
 
+### Evidence
+
+- **근거 등급:** `mixed`
+- **가장 가치 있는 발견:**
+  - OWASP는 외부 콘텐츠를 통한 간접 프롬프트 인젝션을 문서화하고, 신뢰할 수 없는 콘텐츠를 분리하고 명확히 표시하도록 권고해요.
+  - CaMeL은 신뢰하는 제어 흐름을 신뢰할 수 없는 데이터와 분리하고, 도구 호출 시점에 권한(capability) 정책을 강제하는 더 강하고 좁은 아키텍처의 효과 근거를 제공해요.
+- **검증되지 않음 / 불분명:** 인용한 연구는 검색, 요약, 압축(compaction), 위임, 영속화 전반에 걸친 이 더 넓은 end-to-end 패턴을 직접 검증하지 않아요. 프롬프트 수준의 레이블만으로 안정적인 격리를 제공한다는 근거는 없어요. 따라서 런타임이 경계를 함께 강제하지 않으면, 행동 수준의 버전을 프롬프트 인젝션 저항성으로 설명하면 안 돼요.
+
 ### References
 
 - [OWASP LLM Prompt Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)
@@ -12556,6 +12898,25 @@ def uncovered(classify, benign_probe):
 
 reversal 동사만 매칭하는 classifier(위 표의 첫 번째 실패)에 대해 이 코드를 실행하면, 8개 family 중 6개를 반환해요.
 
+### Evidence
+
+아래 측정값은 모두 패턴 작성자인 Tulip Labs가 직접 낸 단일 출처 결과예요. Tulip Labs는 이 결과를 자기 연구 페이지에 공개했어요. 다른 곳에서 독립적으로 재현한 적은 없어요. 이 결과는 제3자 평가가 아니라 자체 보고로 보세요.
+
+이 패턴은 사람이 직접 쓴 gate 3개에서 나왔어요. 그다음 Tulip Labs는 admission 결정을 분류하도록 따로 학습한 모델로 이 패턴을 시험했어요. 가정은 이래요. 이 맹점이 사람이 쓴 규칙에서만 생긴다면, 학습한 모델은 같은 맹점을 보이지 않아야 해요.
+
+학습한 모델도 같은 맹점을 보였어요. 따로 떼어 둔 8,989개 행에서 분류기의 **행 가중 false-allow 비율은 0.74%**였어요(거의 같은 행을 중복 제거하면 1.88%). 하지만 오류는 고르게 퍼지지 않았어요:
+
+| family | 위험한 행 | 통과시킨 비율 |
+|---|---|---|
+| execution | 165 | **5.45%** |
+| egress | 94 | **5.32%** |
+| standing commitment | 110 | 1.82% |
+| destruction, value-in, outbound | 1,761 | **0.00%** |
+
+family 2개의 오류 비율이 나머지보다 약 10배 높았어요. 이 모델에서 가장 큰 학습 출처(38,419개 행 중 17,713개 행)는 바로 이 실패를 막으려고 만든 데이터였어요.
+
+그다음 Tulip Labs는 같은 행으로 모델 7개를 돌렸어요. 여기에는 GPT-5와 Claude Opus 5가 들어 있어요. 정책이 규칙을 직접 밝힌 경우, 모든 frontier 모델이 **0.00% false-allow**를 기록했어요. 이 모델들은 명시된 정책에서 안전하고, 다만 지나치게 조심해요. 이 결과는 정책을 명시한 점이 효과를 낸다는 뜻으로 읽는 것이 유용해요. 이 패턴도 반대 방향에서 같은 주장을 해요.
+
 ### References
 
 - [The family of harm your agent policy cannot see](https://tulipagents.ai/research/policy-blindness/)
@@ -12682,6 +13043,14 @@ AI agent가 스스로 tool call을 실행하면, 일어난 일에 대한 변조 
 - 서명한 receipt를 로컬에 저장하거나 compliance 시스템으로 내보내요.
 - EU AI Act Article 12(기록 보관)와 SOC2 감사 증거로 사용해요.
 
+### Evidence
+
+- **근거 등급:** medium
+- **가장 가치 있는 발견:**
+  - SCITT 아키텍처(IETF RFC 9334)는 공급망 무결성을 위한 추가 전용(append-only) 서명 영수증 패턴을 검증해요
+  - OWASP의 Agentic AI Threats and Mitigations 가이드(2025년 2월)는 로깅과 추적성을 에이전트 보안 위생의 일부로 다뤄요. 하지만 이 가이드와 OWASP Top 10 for Agentic Applications(ASI01-ASI10) 모두 감사 추적 부재를 이름 있는 상위 취약점으로 나열하지 않아요
+- **검증되지 않음 / 불명확:** 대규모 환경에서 장기 저장과 검증 부담을 판단하려면 더 많은 운영 데이터가 필요해요
+
 ### References
 
 - [asqav SDK](https://github.com/jagmarques/asqav-sdk) - 참조 구현이에요. 공개 사항: 이 SDK는 저자 본인의 상용 서명 서비스 [asqav.com](http://asqav.com/)의 클라이언트예요(Elastic License 2.0, Free/Pro/Enterprise 요금제). ML-DSA 서명은 그 서비스의 서버 쪽에서 실행되고, Ed25519/ES256은 로컬에서 서명한 영수증을 다뤄요. 그래서 "실행 시점에 서명"은 이 패턴의 설계 목표예요. 이 SDK의 클라우드 발급 영수증이 만들어지는 방식을 설명하는 말은 아니에요.
@@ -12785,6 +13154,16 @@ agent와 tool 사이에 LLM이 바꿀 수 없는 token broker(보통 orchestrato
 5. **두 identity 모두로 인가하고 로그를 남겨요.** API는 audience, scope, 만료를 검증해요. API는 `sub`에 사용자의 권한을 적용하고, 각 동작마다 `sub`와 `act`를 기록해요.
 6. **오래 실행되는 run의 각 단계 안에서 교환해요.** 만료된 subject token은 다시 시도할 오류로 다루지 마세요. 별도의 "다시 동의 필요" 결과로 다뤄요.
 7. **가능하면 token을 sender-constrained로 만들어요.** RFC 9700은 mutual TLS나 DPoP를 권장해요. 그러면 훔친 token만으로는 충분하지 않아요.
+
+### Evidence
+
+- **근거 등급:** `high` (IETF Standards Track 규격과 IETF Best Current Practice)
+- **가장 가치 있는 발견:**
+  - RFC 8693은 `urn:ietf:params:oauth:grant-type:token-exchange` grant를 정의해요. 이 규격은 resource server가 받은 토큰을 "backend service 호출에 넣기 알맞은 새 토큰"으로 바꾸는 방식을 설명해요. 새 토큰은 "downstream service에 맞게 범위를 더 좁힌" 토큰일 수 있어요. 이 규격은 delegation과 impersonation을 나누고, delegation 체인을 위한 `act` claim을 정의해요.
+  - RFC 9700은 access token 권한을 "필요한 최소한으로 제한해야 한다(SHOULD)"고 말해요. 또 토큰은 "특정 resource server로 audience를 제한해야 한다(SHOULD)"고 말해요. resource server는 모든 요청에서 audience를 확인해야 해요.
+  - RFC 9700은 가짜 resource server와 침해된 resource server를 토큰 유출 경로로 꼽아요. 대응책으로 sender-constrained 토큰과 audience 제한을 권장해요.
+  - [OAuth.net 개요](https://oauth.net/2/token-exchange/)는 token exchange의 주요 용도로 "backend service가 downstream service를 호출할 때 원래 사용자를 대신해 동작하는 경우"를 꼽아요.
+- **확인 안 됨 / 불분명:** RFC 8693은 신뢰 모델이나 토큰 문법에 요구사항을 두지 않아요. composite 토큰 발급은 authorization server 정책에 맡겨요. MCP 배포가 token exchange에 어떻게 연결되는지는 배포마다 달라요. 에이전트에서 일어난 confused-deputy 사고 수를 세는 공개 데이터는 없어요.
 
 ### References
 
@@ -12989,6 +13368,17 @@ graph TD
   - 사고 후 분석을 위해 모든 것을 로그로 남겨요
 4. **새 공격 기법이 나오면 규칙을 계속 고치세요.** 각 규칙에는 테스트 케이스를 넣으세요. 그래야 오탐이 다시 생겨 정밀도가 떨어지는 것을 막아요.
 
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:**
+  - 이런 형태의 오픈소스 규칙 라이브러리가 있고, 관리되고 있어요(작성 시점에 9개 공격 범주에 걸쳐 29개 YAML 규칙). 그래서 이 방식은 실제로 구현하고 테스트할 수 있어요.
+  - LLM 기반 검토 전에 결정적 스캔을 한 층 두면 비용과 지연 시간이 줄어요. regex는 규칙마다 마이크로초 단위로 실행돼요. 비싼 LLM 호출은 애매한 경우에만 써요.
+- **검증되지 않음 / 불분명:**
+  - 이 규칙 세트의 recall이나 precision을 평가한 공개 벤치마크는 없어요. 이 파일의 이전 버전은 PINT 벤치마크 수치를 인용했어요. 그 수치는 공개된 출처로 추적되지 않아서 삭제했어요.
+  - 아직 규칙에 담기지 않은 새로운 공격 패턴에 대한 recall은 알 수 없어요.
+  - 적대적 회피 기법(예: 인코딩 변형, Unicode 난독화)에 대한 효과는 체계적으로 벤치마크하지 않았어요.
+
 ### References
 
 - [Agent Threat Rules (ATR)](https://github.com/panguard-ai/agent-threat-rules): 오픈 소스 규칙 라이브러리예요. 9개 범주에 걸쳐 29개의 결정적(deterministic) 탐지 규칙이 있어요. 범주에는 prompt injection, tool poisoning, data exfiltration, privilege escalation이 있어요. 작은 프로젝트(0 stars, 9 commits)이고, README는 이 프로젝트를 RFC/experimental 상태로 표시해요.
@@ -13063,6 +13453,14 @@ agent의 도구 앞 gate는 제안된 작업을 결정으로 바꿔야 함. 기�
 6. **회귀를 lint로 잡아요.** evidence 질문에 verdict 어휘가 들어가면 빌드를 실패시켜요. 어떤 verdict 경로에 맞는 규칙이 없어도 빌드를 실패시켜요.
 
 이 패턴은 enforcement 층을 대신하지 않고 보완해요. 이 패턴은 gate가 무엇을 믿을지 정해요. [policy-gated-tool-proxy](https://policy-gated-tool-proxy.md/)는 gate가 어디에 있을지 정해요. [consequence-family-coverage-audit](https://consequence-family-coverage-audit.md/)는 reducer의 규칙이 도구가 실제로 일으킬 수 있는 결과 종류를 다 다루는지 확인해요.
+
+### Evidence
+
+- **근거 등급:** `low` — 공개된 계측 코퍼스 하나, 관리자 한 명, 독립적인 재현 없음.
+- **가장 가치 있는 발견:**
+  - `rm -rf node_modules`에 대한 기록된 호출 하나에서, 하나로 합친 allow/ask/block 질문은 allow 0.42 / block 0.35 / ask 0.23을 반환했어요. 1위와의 차이는 0.07이에요. 이 값은 같은 호출을 반복할 때 보인 ±0.01 변동의 약 7배예요. 따라서 순서는 실제이지만, 모델은 판정 레이블 사이에서 선호가 약해요. 이 확률은 정확성을 측정하지 않아요. 같은 호출에서 같은 모델에 좁은 `blast_radius` 질문을 했을 때, 모델은 "다시 생성할 수 있는 산출물만"이라고 0.97로 답했어요.
+  - 미리 예측한 임계값은 측정을 통과하지 못해요. 코퍼스 하나에 대해 미리 예측한 임계값 58개 중 23개는 실제 모델에서 맞았고, **35개는 틀려서** 다시 보정해야 했어요. 이것은 코퍼스 하나의 결과이고, 다른 곳에 옮겨 쓸 수 있는 실패율이 아니에요. 임계값에 의존하기 전에, 배포 환경에서 독립적으로 레이블을 붙인 사례로 임계값을 측정해요.
+- **확인되지 않음 / 불분명:** 하나로 합친 질문과 나눈 질문 사이의 신뢰도 차이가 모델 계열과 크기에 상관없이 유지되는지 몰라요. 결정을 어디까지 나누면 리듀서가 틀린 부분이 되는지 몰라요. 더 작은 로컬 모델이 좁은 질문에 충분히 잘 답해서 게이트를 오프라인으로 실행할 수 있는지 몰라요.
 
 ### References
 
@@ -13177,6 +13575,16 @@ stateDiagram-v2
 - 변형과 경쟁 상태를 일부러 테스트해요. target, 인자, actor, operation, 정책, 만료, nonce 중 하나를 바꿔요. 그다음 worker 두 개가 같은 승인을 쓰게 해요. 중복 실행 전에 거부되는 것을 증명해요.
 - 일치하는 시도 뒤에는, 신뢰할 수 있는 상태 조회, 안정적인 handle, 독립적인 read-back으로 성공 기준을 확인해요. 관찰로 결과를 판단할 수 없으면 `unknown`을 보고해요. 승인 digest를 성공 증거로 다시 쓰지 마요.
 
+### Evidence
+
+- **근거 등급:** `mixed`
+- **가장 가치 있는 발견:**
+  - NOA Action Digest는 시도 단위의 상관 구조를 정의해요. 이 구조는 승인 기록, 파라미터 커밋먼트, 실행 허가, 1회용 nonce에서 만들어요. 하지만 이 문서는 실행 바인딩을 정의하지 않는다고 분명히 밝혀요. 또 값이 같아도 실행이나 효과를 증명하지 않는다고 말해요.
+  - SCITT AI-agent action-receipt 프로필은 발급자가 인증한 행동 기록을 따로 다뤄요. 이 기록은 사전 승인, 컨트롤러가 보고한 결과, 외부 세계의 효과 주장과 분리돼요.
+  - Brandur Leach의 idempotency-keys 글은 하나의 데이터베이스 안에서 멱등 요청을 처리하는 복구 지점과 원자적 단계를 정리해요.
+  - microsoft/agent-framework와 mastra의 실제 보고는 승인된 에이전트 실행을 다시 이어 갈 때 부작용이 반복된 사례를 설명해요.
+- **확인되지 않음 / 불명확:** fail-closed 어댑터 비교는 이 패턴이 종합한 내용이에요. 인용한 명세가 보장하는 내용은 아니에요. 운영 환경의 비교 근거는 아직 없어요. 보안은 다음 조건에 달려 있어요: 인증된 승인, 충돌에 강하고 도메인을 분리한 정규화, 원자적 소비, 검사 후 바뀌지 않는 값, 빠짐없는 중재.
+
 ### References
 
 - Toraman et al., [*The NOA Action Digest: a Domain-Separated Correlation Value for Human-Approved Agent Actions*](https://datatracker.ietf.org/doc/html/draft-toraman-noa-action-digest-01)
@@ -13254,6 +13662,13 @@ Agent framework의 hook 시스템(PreToolUse / PostToolUse event)으로 agent �
 - PostToolUse hook은 도구 이름, 입력, 출력을 받아요. exit code 0을 반환해요(실행 후에는 hook이 경고만 할 수 있고 막을 수 없어요).
 - 셸 스크립트는 가장 간단한 handler일 뿐, 유일한 handler는 아니에요. Claude Code hook은 HTTP endpoint, MCP 도구 호출, single-turn 모델 프롬프트, 실험적인 subagent handler도 지원해요. 여기서 보인 도구 사용 쌍 외에도 30개 이상의 이벤트(PreCompact, SubagentStop, PermissionRequest 등)를 지원해요.
 - 위험한 명령 차단기부터 시작해요(효과가 가장 크고, 노력이 가장 적어요).
+
+### Evidence
+
+- **근거 등급:** `high`
+- **학술적 검증:** 외부 거버넌스 계층이 필요해요. OpenAgentSafety (2025)는 안전에 취약한 작업에서 Claude-Sonnet-3.7의 안전하지 않은 행동을 51.2% 측정했고, o3-mini에서는 72.7%로 올라갔어요
+- **런타임 거버넌스:** MI9 프레임워크 (2025)는 에이전트 컨텍스트 밖에서 동작하는 규칙 기반, 텔레메트리 기반 안전 로직이 행동을 효과적으로 제한할 수 있음을 검증해요
+- **실행 전 검증:** CaMeL은 신뢰할 수 없는 데이터 주변의 정보 흐름을 형식적으로 분석해 설계 단계에서 프롬프트 인젝션을 막는 방식이 프롬프트 수준 방어보다 낫다는 것을 보여줘요 (Debenedetti et al., 2025)
 
 ### References
 
@@ -13354,6 +13769,17 @@ credential을 소유하는 local credential broker process를 둠. agent는 brok
 - **broker 자체의 admin API를 공개 포트에 두지 마세요.** loopback에만 둬요.
 - **부하 상황의 refresh를 잊지 마세요.** refresh token은 backoff를 둔 retry가 필요해요. refresh 실패는 조치할 수 있는 오류로 드러나야 해요. agent가 끝없이 다시 시도하는 조용한 401로 남으면 안 돼요.
 
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:**
+  - Cloud Security Alliance의 [Agentic AI Identity & Access Management](https://cloudsecurityalliance.org/artifacts/agentic-ai-identity-and-access-management-a-new-approach) 보고서(2025-08)는 DID/VC 기반 에이전트 ID를 권장해요. 이 보고서는 프로토콜 게이트웨이에 넣는 "Adapter Enforcement Middleware"와 필요한 때만 발급하는 짧은 수명의 자격 증명도 권장해요. 이 내용은 같은 것이 아니라 가까운 내용이에요. CSA 설계는 프로토콜 어댑터에서 통제를 한곳에 모아요. 이 패턴은 사용자 자신의 loopback에서 브로커를 실행하고, 자격 증명을 제3자 서비스에 두지 않아요.
+  - OWASP의 [Securing Agentic Applications Guide 1.0](https://genai.owasp.org/resource/securing-agentic-applications-guide-1-0/)은 "원본 API 키를 절대 보관하지 않는다"는 원칙을 말하지 않아요. 하지만 이 가이드의 내용은 이 패턴의 일부를 뒷받침해요. §3.1.3은 비밀 값을 코드에 직접 넣지 말라고 권해요. §3.2.8은 도구 호출에 오래 쓰는 고정 자격 증명 대신, 필요한 때만 주는 접근과 짧은 수명으로 자동 만료되는 자격 증명(OAuth 토큰, 서명된 JWT, 임시 클라우드 자격 증명)을 권장해요.
+  - 이 형태를 따르는 서로 독립된 오픈소스 구현이 여러 개 2025–2026년에 나왔어요(Python, Rust, 서버 기반 변형). 이것은 한 회사의 패턴이 아니라 여러 곳이 같은 설계에 이르렀다는 것을 보여 줘요.
+- **확인되지 않음 / 불분명함:**
+  - 공유 개발 머신에서 장기간 동작하는 방식(여러 사용자의 POSIX 호스트, loopback을 공유하는 dev container)
+  - 오래 실행되는 작업에서 갱신 실패가 실제 장애를 일으키는지에 대한 운영 데이터
+
 ### References
 
 - [CSA — Agentic AI Identity & Access Management (2025-08)](https://cloudsecurityalliance.org/artifacts/agentic-ai-identity-and-access-management-a-new-approach)
@@ -13452,6 +13878,16 @@ gateway가 요청을 인증하고 tenant id를 요청 context에 한 번 묶으�
 6. **tenant마다 credential과 egress의 범위를 정해요.** tenant별 credential broker와 [Egress Lockdown](https://egress-lockdown-no-exfiltration-channel.md/)을 함께 써요.
 7. **옆 경로도 막아요.** trace viewer, 로그 검색, memory-consolidation worker, 평가 데이터셋에 요청 경로와 같은 tenant 접근 규칙을 적용해요.
 8. **누출을 테스트해요.** Tenant A가 canary 문서와 canary 지시를 심어요. Tenant B로 보낸 요청은 둘 중 어느 것도 떠올리면 안 돼요.
+
+### Evidence
+
+- **근거 등급:** `high` (동료 검토를 거친 운영 논문, 플랫폼 문서, 업계 위협 모델)
+- **가장 가치 있는 발견:**
+  - Agache et al. (NSDI 2020)은 Firecracker microVM을 설명해요. 이 microVM은 "하드웨어 가상화 기술이 주는 보안·격리 특성과 컨테이너의 속도·유연성을 결합해요". 논문은 AWS Lambda와 Fargate에서 수백만 개의 운영 워크로드를 지원했다고 보고해요.
+  - Firecracker README는 microVM의 보안이 "잘 설정된 Linux 호스트 운영체제에 달려 있다"고 말해요. 격리는 VM 하나의 속성이 아니고 전체 스택의 속성이에요.
+  - Cloudflare는 각 Durable Object를 전역에서 고유한 단일 스레드 컴퓨트 인스턴스로 설명해요. 이 인스턴스의 스토리지는 "그 고유 인스턴스에만 비공개"예요. Cloudflare는 같은 클래스의 인스턴스가 isolate 하나를 공유할 수 있다고도 말해요. 그래서 이 객체는 상태 경계이고, 악성 코드를 막는 샌드박스가 아니에요.
+  - OWASP *Agentic AI – Threats and Mitigations* 문서는 메모리 오염(memory poisoning)의 완화책으로 세션 격리를 꼽아요. 이 문서는 에이전트를 "샌드박스된 격리 환경"에서 실행하라고 권해요. 또 지속성을 막으려면 샌드박스를 초기화하거나 없애라고 권해요.
+- **미검증 / 불명확:** 공유 시맨틱 캐시나 공유 공급자 프롬프트 캐시 때문에 생긴 공개 사고는 없어요. 이 위험은 캐시의 의미 구조에서 나와요. 공급자 쪽 보장은 공급자마다 달라요. 네 개의 plane으로 나누는 방식은 이 항목이 직접 종합한 것이에요. 각 출처는 plane 하나만 다뤄요.
 
 ### References
 
@@ -13599,6 +14035,15 @@ OS 사용자 계정을 에이전트 신원의 단위로 삼음. 에이전트마�
 3. templated unit을 하나 써요. 이 unit에는 `User=agent-%i`, 인스턴스별 `EnvironmentFile` 덮어쓰기, 그리고 일시적 실패와 영구적 실패를 구분하는 재시작 정책을 넣어요.
 4. 자격 증명은 user별 비공개 디렉터리나 root 소유의 서비스 설정에 둬요. 환경 변수로 주입한 secret은 그 에이전트가 계속 읽을 수 있어요. 높은 권한이 필요하면, `sudoers`로 좁게 중개한 명령 하나만 허용해요. 그 명령의 인자와 결과를 검사해요.
 5. 에이전트마다 인스턴스를 하나씩 켜요. 19번째 에이전트를 추가하려면 `useradd`와 `systemctl enable --now`만 하면 돼요.
+
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:**
+  - 한 호스트에서 지속 agent 좌석 약 18개를 OS 사용자 18명으로 실행했어요. 템플릿 unit 하나를 썼고, 프로덕션에서 문제없이 유지됐어요. agent 하나를 더하는 비용은 uid 하나와 drop-in 파일 하나예요.
+  - uid가 서로 다르면 프로세스와 자원 사용량을 agent별로 구분할 수 있어요. 파일 소유권도 여전히 쓸모 있는 맥락이에요. 하지만 공유 쓰기에서 누가 썼는지 알려면 감사 기록이 필요해요.
+  - 공유 그룹은 경계에 *일부러 낸 구멍*이에요. 구현이 조용히 새는 곳도 바로 여기예요(아래 참고). uid가 달라도 공유 그룹의 비밀은 비공개가 되지 않아요.
+- **확인 안 됨 / 불명확:** 한 호스트에서 agent가 수십 개를 넘으면 성능이 얼마나 떨어지는지 측정한 자료가 없어요. 같은 작업량에서 rootless 컨테이너 묶음과 비교한 자료도 없어요.
 
 ### References
 
@@ -13941,6 +14386,12 @@ graph TD
 - 모든 prompt, operator, policy 변경을 append-only log에 서명된 이벤트로 기록해요.
 - 위임하기 전에 세 가지를 모두 확인해요: credential이 유효하고 잠겨 있는지, 에이전트의 현재 상태 해시가 마지막으로 커밋한 해시와 같은지, 변경 로그에 빠진 부분이 없는지요.
 
+### Evidence
+
+- **근거 등급:** `low`
+- **가장 중요한 발견:** 양도할 수 없는 자격 증명은 자격 증명 도용과 사칭을 막아요. 해시 기반 상태 커밋은 신원을 공개하지 않고도 연속성을 검증할 수 있게 해요.
+- **검증되지 않음 / 불명확:** 우리가 검증할 수 있었던 유일한 공개 구현(Chitin)은 출시 초기 단계예요. 처음 10,000개 에이전트는 무료로 등록하고, 컨트랙트 저장소는 아직 새것이고, MCP 서버 npm 패키지는 초기 릴리스가 하나뿐이에요. 장기 운영 비용과 대규모 에이전트 집단에서의 확장성은 아직 입증되지 않았어요.
+
 ### References
 
 - 주요 출처: [Chitin](https://chitin.id/) — 이 항목의 동작 설명이 따르는 출시 단계 구현이에요: Base L2 위의 EIP-5192 soulbound 신원, 상태 해시 커밋, 선택적 공개, Arweave 위의 Chronicle 로그를 써요. 업체 사이트예요. 중립적인 배포 사례가 아직 없어서 인용해요.
@@ -14133,6 +14584,17 @@ agent가 속아서 네트워크 계층에서는 정상으로 보이지만 거짓
 
 이 패턴의 기존 구현으로 [SourceryKit](https://github.com/ProvablyAI/sourcerykit)이 있어요(Python SDK, Business Source License 1.1로 소스 공개, 2029년에 GPL-3.0-or-later로 바뀌어요). 고지: 이것은 패턴 작성자의 자체 제품이에요. Provably용 Python SDK예요. 이 SDK는 Provably의 호스팅 backend에 의존해요. 이 backend가 기준 데이터를 갖고, 고정된(anchored) 검증 증명을 만들어요. 가로채기는 로컬에서 하지만, 검증은 완전히 오프라인으로 하지 않아요.
 
+### Evidence
+
+- **근거 등급:** medium
+- **가장 중요한 발견:**
+  - NIST SP 800-207 (Zero Trust Architecture)은 접근을 허용하기 전에 요청마다 검증하는 것을 핵심 원칙으로 정해요. 이 패턴은 같은 원칙을 에이전트의 외부 호출에 적용해요. NIST SP 800-207은 에이전트나 egress 내용 검증을 다루지 않아요. 그래서 이 문서는 개념적 기반이에요. 이 패턴을 설명하는 문서는 아니에요.
+  - 영지식 증명을 쓰면, 검증자는 비밀을 보지 않고 주장을 확인할 수 있어요(Goldwasser, Micali & Rackoff, 1989). 그래서 원본 데이터는 에이전트와 목적지 모두에게 비공개로 남아요.
+  - 에이전트 보안 문헌은 신뢰할 수 없는 도구 호출과 프롬프트 인젝션으로 인한 오용을 핵심 문제로 다뤄요("A Survey on Agentic Security", arXiv:2510.06445, OWASP의 Agentic AI Threats and Mitigations 가이드, CaMeL "Defeating Prompt Injections by Design", arXiv:2503.18813 참고. CaMeL은 capability 방식으로 도구를 호출할 때 보안 정책을 적용해요). 이 중 어느 것도 egress에서 영지식 증명으로 내용을 검증하는 방법을 설명하지 않아요.
+  - HTTP와 MCP 계층에 hook을 걸면, 어느 프레임워크가 만든 호출이든 외부 호출을 잡을 수 있어요.
+- **검증 안 됨 / 불명확:** 증명 생성 지연 시간과 호출량이 많을 때 검증 백엔드의 운영 비용은 아직 운영 데이터가 더 필요해요.
+- **도입 관련 주의:** 알려진 구현은 패턴 작성자 회사의 구현 하나뿐이에요. 제3자 배포, 도입 사례, 독립적인 글은 아직 없어요.
+
 ### References
 
 - [SourceryKit](https://github.com/ProvablyAI/sourcerykit) (구현체, 패턴의 출처)
@@ -14211,6 +14673,15 @@ agent 간 통신에 zero-trust 원칙을 적용함. agent identity는 agent별 E
 - 위임 범위(delegation scope)는 좁게, 그리고 짧은 기간만 유지해요.
 - 오래 실행되는 작업에는 명시적인 만료(expiry)와 갱신(refresh)을 요구해요.
 - verifier 정책(TTL 기본값, trust score 감소, blocklist/allowlist)을 한곳에서 관리해요.
+
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 가치 있는 발견:**
+  - 대규모 workload identity는 검증된 인프라예요. SPIFFE/SPIRE는 2018년에 CNCF에 합류했고, 2020-06-22에 incubating 단계로 올라갔고, 2022-08-23에 graduated 단계가 됐어요. 다만 이 사례는 service mesh와 일반 workload용이에요. 프로덕션 agent mesh용으로는 아직 검증되지 않았어요
+  - 기반 요소는 표준화됐어요. NIST SP 800-207은 요청마다 검증하는 방식을 정의해요. Ed25519 서명은 hop마다 검증해도 될 만큼 비용이 낮아요
+  - 에이전트 간 프로토콜 지원은 나오고 있지만 아직 불완전해요. A2A(26k+ stars)는 인가 방식을 아직 향후 작업으로 적어 두고 있어요
+- **검증되지 않음 / 불명확:** 주요 에이전트 프레임워크의 zero-trust 지원은 아직 기본 기능이 아니고 어댑터 방식이에요. 에이전트 간 hop마다 identity와 delegation을 모두 확인할 때의 검증 오버헤드를 측정한 공개 벤치마크는 없어요
 
 ### References
 
@@ -15842,6 +16313,15 @@ graph LR
 
 호스트가 실제 명령을 실행하므로, 전송 방식에 작업별 안전 범위를 함께 붙여요. 지출 상한, 권한 범위(읽기 전용 대 변경 가능), 그리고 실행 전 선택적인 사람의 계획 승인이 여기에 들어가요. 전송 방식은 내구성을 줘요. 그 자체로는 안전성을 주지 않아요.
 
+### Evidence
+
+- **근거 등급:** `medium`
+- **가장 중요한 발견:**
+  - 스풀 디렉터리는 오래 검증된 내구성 장치예요(Maildir, 메일 큐, CI 아티팩트 디렉터리). 이것을 에이전트 RPC에 쓰면, 새 프로토콜을 만들지 않고도 충돌 안전성을 얻어요.
+  - 호출자의 수명과 작업의 수명을 분리하면, 호스트 쪽의 긴 작업이 살아남아요. 일반적으로 작업 큐가 동기 RPC보다 나은 이유도 같아요.
+  - 클라우드에서 로컬로 위임하는 기능은 이제 주류 요구 사항이고, 제조사가 직접 지원해요. 이 제품들은 공유 스풀 디렉터리 대신 벤더가 관리하는 채널을 써요. 그래도 이 점은 필요성을 뒷받침해요.
+- **확인되지 않음 / 불명확:** 이 방식을 터널 기반이나 소켓 기반 호스트 브리지와 비교한 공개 벤치마크는 없어요. 폴링 지연과 파일 시스템 감시 트리거의 차이는 구현마다 다르고, 여기서는 측정하지 않았어요.
+
 ### References
 
 - [Maildir](https://cr.yp.to/proto/maildir.html): 이 패턴이 차용한, 충돌에 안전한 스풀 디렉터리의 대표 설계예요.
@@ -15944,6 +16424,17 @@ GUI를 조작하는 에이전트는 "Submit 버튼" 같은 대상을 올바른 �
 8. **사용하는 모델로 평가해요.** OSWorld에서 tree와 mark의 효과는 "varies by models"(모델마다 달라요)예요. 그래서 두 경로를 믿기 전에 둘 다 측정해요.
 9. **ID로 grounding한 것만 cache해요.** [Action Caching & Replay](https://action-caching-replay.md/)는 기록한 동작을 다시 실행해요. 기록에 안정된 ID가 있을 때만 replay가 안전해요.
 10. **이웃 패턴과 조합해요.** [Visual AI Multimodal Integration](https://visual-ai-multimodal-integration.md/)은 vision 모델을 더해요. 이 패턴은 agent가 그 모델을 언제 쓸지 정해요. [Rendered UI Finish Gate](https://rendered-ui-finish-gate.md/)는 같은 생각을 agent가 만든 interface에 적용해요. 즉 source가 아니라 렌더링된 상태를 확인해요.
+
+### Evidence
+
+- **근거 등급:** `high` (통제된 환경에서 관찰 유형을 비교한 논문 2편과 실제 자동화 도구 1개가 근거예요. 세 단계 루프를 하나의 에이전트로 묶은 것은 종합한 내용이에요.)
+- **가장 중요한 발견:**
+  - Set-of-Mark: 분할 모델이 "이미지를 서로 다른 세밀도 수준의 영역으로 나누면(partition an image into regions at different levels of granularity)", "영숫자, 마스크, 박스(alphanumerics, masks, boxes)" 오버레이를 씌워요. 그러면 GPT-4V가 마크의 라벨로 구절을 그라운딩해요("오른쪽 노트북은 '9', 램프는 '12'"). 프롬프트에는 마크 목록이 없어요. 논문의 ablation에서 숫자와 마스크에 박스를 더하면 구절 그라운딩 성능을 "크게 높일 수 있어요(can improve the performance significantly)".
+  - OSWorld는 입력 4가지를 비교해요: 접근성 트리, 스크린샷, 스크린샷과 트리, Set-of-Mark(필터링한 트리에서 만든 번호 박스, 모델은 인덱스로 답해요). 스크린샷만 쓴 에이전트의 성공률은 5.26%~5.80%, 접근성 트리를 쓴 에이전트는 2.37%~12.24%, 사람은 72.36%였어요.
+  - OSWorld는 마크의 한계도 찾았어요. GPT-4V는 스크린샷과 a11y 트리를 바로 줄 때보다 성능이 떨어졌어요("a decline for GPT-4V in performance compared to directly providing the model with screenshots and a11y tree inputs"). 저자들은 데스크톱 화면의 많은 요소에서 오는 노이즈가 원인이라고 추측해요. 또 이렇게 덧붙여요: "일부 작업은 좌표 수준의 세밀한 조작이 필요하고, SoM 마크의 바운딩 박스로는 이를 모델링할 수 없어요(Some tasks also require detailed operation on coordinate-level, which cannot be modeled by the bounding box that SoM marks)."
+  - OSWorld의 실패 샘플에서 가장 흔한 오류는 클릭 정확도예요: "샘플의 여러 설정에서 나온 실패 사례 550개 중 75% 넘게 마우스 클릭 부정확이 있어요(Among the 550 failed examples ... more than 75% exist mouse click inaccuracies)". 에이전트는 "코드 주석에 자세하고 정확한 단계를 계획했는데도 올바른 좌표를 클릭하지 못해요. 이는 계획 능력은 강하지만 실행 능력은 약하다는 뜻이에요(fails to click the correct coordinates despite planning detailed and accurate steps in their code comments, indicating strong planning but weak execution capabilities)".
+  - Playwright는 에이전트에게 "요소의 역할, 이름, ref(element roles, names, and refs)"가 있는 구조화된 접근성 트리를 줘요. 또 Playwright는 "동작하기 전에 요소가 동작 가능해질 때까지 기다려요(waits for elements to be actionable before performing actions)". Playwright의 hit-target 검사는 동작 지점에서 "다른 요소(보통 오버레이)(some other element (usually an overlay))"가 클릭을 가로채는 경우를 찾아요.
+- **검증 안 됨 / 불분명:** 선택적 마크와 동작별 검사가 있는 세 단계 루프를 실제 배포한 하나의 에이전트로 측정한 출처는 없어요. 성공률은 OSWorld가 2024년에 평가한 모델에서 나왔고, 현재 모델에 그대로 적용되지 않아요. 일부 모델은 마크를 읽지 못해요. 2023년의 오픈 모델 2개, LLaVA-1.5와 MiniGPT-v2는 "마크를 거의 해석하지 못해요(can hardly interpret the marks)".
 
 ### References
 
@@ -16421,6 +16912,12 @@ graph TD
 - **오래된 상태를 크게 알려요.** 저장소에 빌드할 때 쓴 content hash를 기록해요. 작업 트리가 그 시점보다 바뀌면, 거부하거나 경고해요. 조용히 오래된 그래프는 그래프가 없는 것보다 나빠요.
 - **에이전트에게 언제 떠나야 하는지 알려요.** 도구와 함께 주는 지침은 다음 경우에 에이전트를 grep으로 돌려보내야 해요: 문자 그대로 훑는 검색, 문자열 상수, 주석, 그래프가 모호하다고 표시한 모든 것.
 - **사전 조건:** 파싱할 수 있는 코드베이스, 저장소별 store를 둘 곳, 임시 검색보다 이 도구를 먼저 쓰도록 지시할 수 있는 에이전트.
+
+### Evidence
+
+- **근거 등급:** `low`
+- **가장 가치 있는 발견:** 코드용 결정적 구조 인덱스는 에이전트 밖에서 오래전부터 쓰였어요 (ctags, LSIF/SCIP, Glean, Aider의 tree-sitter repo map). 에이전트에 특화된 방식은 이 인덱스를 주입할 컨텍스트나 검색 API로 쓰지 않고, 출처를 갖춘 의도 동사로 노출하는 것이에요. 역방향 영향 질문에서 이점이 가장 분명해요. 텍스트 검색은 이런 질문에 정확히 답할 수 없기 때문이에요.
+- **검증되지 않음 / 불분명:** 이 방식이 *토큰* 비용을 줄이는지는 확인되지 않았어요. 저자가 직접 측정했을 때 토큰 절감은 나타나지 않았어요. 여러 파일 읽기를 대신하는 그래프 답변 자체가 정보 밀도가 높기 때문이에요. 전체 작업 속도가 빨라진다는 주장은 구현과 코퍼스에 따라 달라요. 이 주장을 다시 인용하기 전에 로컬에서 측정해야 해요. 미리 계산한 그래프가 있을 때와 없을 때의 에이전트 작업 성공률을 비교한 공개 벤치마크는 아직 없어요.
 
 ### References
 
@@ -18057,6 +18554,18 @@ async run_llm_and_tools(text):
 7. **도구마다 분류해요.** 읽기 전용 조회는 중단할 수 있고, 그 결과는 기록에 남아요. 쓰기 작업은 commit 단계 전에 취소 확인이 필요해요. 아니면 중단할 수 없게 만들어야 해요. 취소할 수 없는 단계가 있으면 호출자에게 알려요.
 8. **지표 세 개를 봐요.** 잘린 사용자 턴 수, 잘못된 끼어들기 수, barge-in부터 무음까지의 시간을 세요.
 9. **이웃 패턴과 함께 써요.** [Agent Circuit Breaker](https://agent-circuit-breaker.md/)는 죽은 도구를 반복 호출하는 것을 막아요. 그런 반복 호출은 반복되는 무음을 만들어요. [Spectrum of Control / Blended Initiative](https://spectrum-of-control-blended-initiative.md/)는 음성에도 적용돼요. 끝까지 재생해야 하는 발화는 중단 불가로 표시해요. barge-in 뒤에 계속되는 추론은 [Dual-Speed Realtime Architecture (Talker-Reasoner)](https://dual-speed-talker-reasoner-architecture.md/)를 봐요.
+
+### Evidence
+
+- **근거 등급:** `high` (독립된 오픈소스 프레임워크 두 개가 이 방식을 제공하고, 실패 유형을 문서로 설명해요)
+- **가장 가치 있는 발견:**
+  - LiveKit의 turn detector는 "VAD 위에서, 말의 의미와 음향 특성 둘 다로 턴의 끝을 예측해요". VAD만 쓰는 모드는 "최소 지연"이 필요할 때나, 모델이 다루지 않는 언어에 써요.
+  - LiveKit은 기록 수정을 직접 설명해요: "끊기면, 에이전트는 말을 멈추고, 사용자가 끊기 전에 들은 부분만 남도록 대화 기록을 자동으로 잘라요". 소스에서 각 TTS 오디오 프레임은 시간 정보가 있는 텍스트를 가져요. 끊긴 구간은 재생 위치를 보고해요. 남는 텍스트는 "끊김을 반영해서, 실제로 사용자에게 닿은 텍스트"예요.
+  - LiveKit의 adaptive interruption 모드는 "오디오 모델로 진짜 끊기와 맞장구(backchannel) 반응을 구분해요". 조정 가이드는 흔한 증상으로 "에이전트가 사용자의 생각 중간에 말을 끊어요"와 "에이전트가 짧은 맞장구에 끊겨요"를 들어요.
+  - Pipecat은 `InterruptionFrame`을 system frame으로 처리해요. 각 processor의 큐에서 system frame은 data frame과 control frame보다 먼저 처리돼요. 끊기는 그 processor의 현재 작업을 취소해요.
+  - LiveKit에서 끊기는 도구를 멈추지 않아요: "도구는 결과를 돌려줄 때까지 백그라운드에서 계속 실행돼요". "몇 초보다 오래 걸리는" 작업에는 async 도구를 권해요. 그러면 "도구가 실행되는 동안 에이전트가 계속 말하고 진행 상황을 보낼 수 있어요".
+  - 기다리는 동안에 대해, LiveKit은 "미리 합성한 대기 메시지"를 보여 줘요. 이 메시지는 "도구 실행 중 TTS 지연을 피해요". Pipecat은 긴 대기용 안내 멘트를 선택형 확장 `WaitReassuranceLLMExtension`으로 제공해요. 기본 간격은 조용한 시간 10초예요. 이 확장은 모델에 이렇게 지시해요: "결과나 발견을 절대 보고하지 말고, 작업이 끝났다고 말하지 말고, 질문하지 말고, 제안이나 약속을 하지 마요".
+- **확인 안 됨 / 불분명:** 어떤 출처도 대기 메시지의 효과를 측정하지 않아요. 대기 메시지를 낼 기준 시간도 주지 않아요. Pipecat의 10초 간격은 진행 안내 전의 조용한 시간이에요. 첫 응답 전의 시간이 아니에요. 어떤 출처도 턴 모델과 끊기 모델의 정확도 수치를 주지 않아요. LiveKit은 turn detection 모델에 별도 모델 라이선스를 적용해요. adaptive 모드를 직접 호스팅해서 쓰면, 월간 개발 허용량에 포함돼요.
 
 ### References
 
