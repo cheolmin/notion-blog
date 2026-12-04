@@ -1,33 +1,15 @@
 ---
 layout: default
 ---
-<div class="container">
-  <section class="hero">
-    <p class="tag-eyebrow"><a href="{{ '/' | relative_url }}">← 전체 글</a></p>
-    <h1 class="hero-title">#{{ page.tag }}</h1>
-    <p class="hero-desc">{{ page.tag_posts.size }}개의 글</p>
-  </section>
-
-  <ul class="post-list">
-    {%- for post in page.tag_posts -%}
-    <li class="post-card">
-      <a class="post-card-link" href="{{ post.url | relative_url }}">
-        {%- if post.tags and post.tags.size > 0 -%}
-        <div class="post-card-tags">
-          {%- for tag in post.tags limit:3 -%}
-          <span class="tag">{{ tag }}</span>
-          {%- endfor -%}
-        </div>
-        {%- endif -%}
-        <h2 class="post-card-title">{{ post.title }}</h2>
-        {%- if post.description -%}
-        <p class="post-card-desc">{{ post.description }}</p>
-        {%- endif -%}
-        <time class="post-card-date" datetime="{{ post.date | date_to_xmlschema }}">
-          {{ post.date | date: "%Y년 %-m월 %-d일" }}
-        </time>
-      </a>
-    </li>
-    {%- endfor -%}
-  </ul>
-</div>
+<p class="p">cheolmin@blog <b>~</b> % <span class="c">grep -l "#{{ page.tag }}" posts/*</span> <span class="dim">({{ page.tag_posts.size }})</span></p>
+<ul class="ls">
+  {%- for post in page.tag_posts -%}
+  <li><a href="{{ post.url | relative_url }}">
+    <span class="d">{{ post.date | date: "%Y-%m-%d" }}</span>
+    <span class="n">{{ post.title }}</span>
+    <span class="t">{{ post.tags | join: ' #' | prepend: '#' }}</span>
+    {%- if post.description %}<span class="s">{{ post.description }}</span>{% endif -%}
+  </a></li>
+  {%- endfor -%}
+</ul>
+<p class="p"><a href="{{ '/' | relative_url }}">cd ..</a> <span class="cur"></span></p>
