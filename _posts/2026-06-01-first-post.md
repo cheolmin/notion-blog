@@ -6,12 +6,14 @@ tags: ["Tutorial", "Guide", "Claude Code"]
 description: "Claude code 사용 시 Copilot api bridge를 활용하여 github copilot을 model provider로 사용하는 방법"
 ---
 
+{% raw %}
 GitHub Copilot 구독을 백엔드로 사용해서 ****Claude Code*\*** CLI를 쓰는 Windows용 원클릭 설정입니다.
 
 WSL 없이 **PowerShell 5.1 / 7 모두**에서 동작하며, 버전은 자동으로 감지합니다.
 
 > 📖 원리: `copilot-api`라는 로컬 프록시를 띄워 Copilot을 Anthropic 호환 API처럼 보이게 한 뒤, 
-Claude Code가 그 프록시(`http://127.0.0.1:4141`)를 바라보도록 환경변수를 설정합니다.
+> Claude Code가 그 프록시(`http://127.0.0.1:4141`)를 바라보도록 환경변수를 설정합니다.
+
 
 ---
 
@@ -44,6 +46,20 @@ claude-copilot-setup/
 ---
 
 ## **명령어 요약**
+
+| 명령 | 설명 |
+|---|---|
+| `ccc` | 기본 모델로 Claude Code 실행 |
+| `ccc-sonnet` / `ccc-opus` / `ccc-haiku` | Claude 모델 지정 |
+| `ccc-gpt` / `ccc-codex` / `ccc-mini` | OpenAI 모델 지정 |
+| `ccc-gemini` / `ccc-gemini-pro` | Gemini 모델 지정 |
+| `ccmodel <이름>` | 임의 모델 직접 지정 (예: `ccmodel gpt-5.4`) |
+| `ccd` | Anthropic API 직접 호출 |
+| `cco` | Ollama 로컬 |
+| `ccs` | 상태 확인 |
+| `ccmodels` | 모델 단축어 목록 |
+| `cchelp` | 도움말 |
+| `Start-CopilotApi` / `Stop-CopilotApi` | 프록시 시작 / 종료 |
 
 ---
 
@@ -102,8 +118,8 @@ PowerShell은 5.1(윈도우 기본) 또는 7 중 **무엇이든 됩니다.** 설
   - PowerShell 프로필(`$PROFILE`)에 브릿지 자동 등록
 
 > **중요:** Node.js가 이번에 새로 설치됐다면, 그 창에서는 `node`가 아직 안 잡힐 수 있습니다.
-그럴 땐 **새 PowerShell 창**을 열고 `1-INSTALL.bat`(또는 `install.ps1`)을 **한 번 더** 실행하세요.
-같은 작업을 반복 실행해도 안전합니다(멱등).
+> 그럴 땐 **새 PowerShell 창**을 열고 `1-INSTALL.bat`(또는 `install.ps1`)을 **한 번 더** 실행하세요.
+> 같은 작업을 반복 실행해도 안전합니다(멱등).
 
 ---
 
@@ -194,3 +210,4 @@ ccmodel gpt-5.4  # 임의 모델
 
 ![]({{ '/assets/images/first-post/ebc2fd1715ea.png' | relative_url }})
 
+{% endraw %}

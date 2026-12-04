@@ -6,6 +6,7 @@ tags: ["Claude Code", "Guide", "Tutorial"]
 description: "Claude code 사용 시 liteLLM proxy를 활용하여 github copilot을 model provider로 사용하는 방법"
 ---
 
+{% raw %}
 # Claude Code + LiteLLM Proxy (GitHub Copilot 백엔드)
 
 Claude Code 를 **LiteLLM 프록시**에 연결하고, LiteLLM 이 **GitHub Copilot** 으로
@@ -22,8 +23,15 @@ Claude Code 를 **LiteLLM 프록시**에 연결하고, LiteLLM 이 **GitHub Copi
 
 ## 0. 사전 준비물 (이미 있으면 건너뛰기)
 
+| 도구 | 확인 명령 | 없으면 설치 |
+|---|---|---|
+| PowerShell 7 | `pwsh --version` | `winget install Microsoft.PowerShell` |
+| uv (파이썬 도구 러너) | `uv --version` | `winget install astral-sh.uv` |
+| Claude Code | `claude --version` | `irm <https://claude.ai/install.ps1> \| iex` |
+| starship (선택, 프롬프트) | `starship --version` | `winget install starship` |
+
 > 아래 모든 명령은 **PowerShell 7 창**에서 실행합니다.
-(시작 메뉴 → "PowerShell 7" 또는 Windows Terminal 의 `pwsh` 탭)
+> (시작 메뉴 → "PowerShell 7" 또는 Windows Terminal 의 `pwsh` 탭)
 
 ---
 
@@ -40,7 +48,7 @@ litellm --version
 ```
 
 > `litellm.exe` 는 `%USERPROFILE%\.local\bin` 에 설치되며 이 경로는 보통 PATH 에 이미 포함됩니다.
-`litellm : command not found` 가 나오면 PowerShell 7 을 새로 열고 다시 시도하세요.
+> `litellm : command not found` 가 나오면 PowerShell 7 을 새로 열고 다시 시도하세요.
 
 ---
 
@@ -63,7 +71,7 @@ Get-Content (Join-Path $dst "config.yaml") -TotalCount 14
 ```
 
 > `config.yaml` 의 모델 목록은 `ccc` 별칭과 1:1 로 맞춰져 있고, 맨 아래 `"*"` 와일드카드가
-그 외 모든 Copilot 모델을 그대로 통과시킵니다. 모델명을 바꾸려면 이 파일만 수정하면 됩니다.
+> 그 외 모든 Copilot 모델을 그대로 통과시킵니다. 모델명을 바꾸려면 이 파일만 수정하면 됩니다.
 
 ---
 
@@ -77,7 +85,7 @@ notepad $PROFILE
 ```
 
 > **반드시 PowerShell 7 (****`pwsh`****) 안에서** 실행해야 PS7 프로파일이 열립니다.
-Windows PowerShell 5.1 에서 열면 엉뚱한(5.1용) 프로파일이 열립니다.
+> Windows PowerShell 5.1 에서 열면 엉뚱한(5.1용) 프로파일이 열립니다.
 
 ### 3-2. starship 프롬프트 (선택) — 프로파일 **맨 위**에 붙여넣기
 
@@ -89,12 +97,12 @@ Windows PowerShell 5.1 에서 열면 엉뚱한(5.1용) 프로파일이 열립니
 `assets\litellm-bridge.ps1` **전체 내용**을 복사해 프로파일 **가장 아래**에 붙여넣고 저장합니다.
 
 > 클립보드로 한 번에 복사하고 싶다면:
-
-```powershell
-Get-Content ".\assets\litellm-bridge.ps1" -Raw | Set-Clipboard
-```
-
-  그런 다음 메모장에서 `Ctrl+End` → `Ctrl+V` → 저장.
+>
+> ```powershell
+> Get-Content ".\assets\litellm-bridge.ps1" -Raw | Set-Clipboard
+> ```
+>
+> 그런 다음 메모장에서 `Ctrl+End` → `Ctrl+V` → 저장.
 
 ### 3-4. 프로파일 다시 로드
 
@@ -132,7 +140,7 @@ Please visit <https://github.com/login/device> and enter code XXXX-XXXX
 3. 승인되면 LiteLLM 이 포트 4000 을 열고, 원래 창의 `ccc` 가 자동으로 Claude Code 를 띄웁니다.
 
 > 로그인 토큰은 `%USERPROFILE%\.config\litellm\github_copilot\access-token` 에 저장됩니다.
-**다음부터는 로그인 없이** `ccc` 한 번으로 프록시가 백그라운드(최소화)로 자동 기동됩니다.
+> **다음부터는 로그인 없이** `ccc` 한 번으로 프록시가 백그라운드(최소화)로 자동 기동됩니다.
 
 ---
 
@@ -181,9 +189,28 @@ Set-CopilotModel <모델>  # ccc 의 기본 모델을 세션 동안 변경
 
 ## 7. 트러블슈팅
 
+| 증상 | 원인 / 해결 |
+|---|---|
+| 자동 기동 창이 시작하자마자 닫히고 `UnicodeEncodeError ... cp949` | 한글(cp949) 콘솔에서 litellm 시작 배너가 깨지는 문제. **브리지가 이미 ****`PYTHONUTF8=1`**** 을 주입해 해결**합니다. 직접 `litellm` 을 실행할 땐 `$env:PYTHONUTF8='1'` 를 먼저 설정하세요. |
+| device 코드가 안 보임 | 자동으로 뜬 **새 창**을 확인하세요. 최초 실행은 창이 보이게 떠야 정상입니다. 닫았다면 `Start-LiteLLM` 재실행. |
+| `litellm did not become ready within ... seconds` | 새 창에서 device 로그인을 끝내지 않았기 때문. 로그인 완료 후 명령을 다시 실행하세요. |
+| `litellm : command not found` | PowerShell 7 을 새로 열기. 그래도 안 되면 `uv tool install "litellm[proxy]"` 재실행. |
+| 포트 4000 이 이미 사용 중 | `Stop-LiteLLM` 후 다시 시도. 다른 프로그램이 점유 중이면 브리지의 `$global:LiteLLMPort` 값을 바꾸세요 (config 변경 불필요, 단 `Start-LiteLLM` 의 `--port` 와 일치). |
+| 모델명이 거부됨 | `config.yaml` 의 `model_list` 에 해당 `model_name` 이 있는지 확인. 맨 아래 `"*"` 와일드카드가 있으면 대부분 통과됩니다. |
+| 응답이 401/인증 오류 | `config.yaml` 의 `master_key` 와 브리지의 `$global:LiteLLMKey` 가 **둘 다 ****`sk-litellm-local`** 로 같은지 확인. |
+| Copilot 로그인 다시 하고 싶음 | `Remove-Item "$env:USERPROFILE\.config\litellm\github_copilot\*" -Force` 후 `ccc` 재실행. |
+
 ---
 
 ## 8. 첨부 파일
+
+[https://prod-files-secure.s3.us-west-2.amazonaws.com/b4f7eb4d-b022-4dbb-96cd-26c2eaa7c467/7f2b3bf3-a379-4085-aa98-88fe88a06cba/litellm-bridge.ps1?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAZI2LB4665JB5WA7W%2F20261204%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Date=20261204T043424Z&X-Amz-Expires=3600&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEKr%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEaCXVzLXdlc3QtMiJGMEQCIFNUs24Uc3Sm9pWsrXxC%2FE1lBp8c38nBZiagKFUY76TAAiAshJu8p9uvxhWqrwvnvaWuhfujDDUJaIUSxHKLQ%2BtR%2Bir%2FAwhzEAAaDDYzNzQyMzE4MzgwNSIMUxlJZibanliDoPFAKtwDS4pCS%2FhU%2BXmQ449I7tXYTZQr8K3FYNSq%2FyxGGDw%2B6%2FGdENsxo3settZq6l0zfoeQ%2BxZCn%2B%2FP14cZnqp7Ibxmiem%2Fk78MTvPQPiCv%2FZ1QNmozT2m5U%2F4bzP5Sz7%2FFpzhPNcGirbVk7HvVi7hwiuy7tY0pHchyjMeRdbDrPSKk%2F%2FONzpDMCtQgv%2BgE7WoW%2B5NUZC1PY2JeneN5g9ds%2BSgnevEZoZX%2FwoCS8SXiwxTk0XOx0rF5Z9R5GaNBOcFsFf4f%2FvNe3b1WpdIsKmezIaiR9ZLuOP2sxOkacXbSNx37t%2B9eYUSDm0t1YeNNqwsiQIuoANkNq09bjKfgVEvEEb4eAgUxpamZ7idtc85fWRYTIx9knbQ8OXiB6Dq3rYpe4G84XgYOh09r6vrKBBbkInvsUe2wENbJKxRTWYPpRx%2Buq%2FKa16ytlEvqQcW8m4b5aA%2BX%2FKA3tdDBUB%2BjcKuUGQPpZKENzEpjzW5cds5k%2B%2BxzlyVStUy4veuHocs8vwmKNStvKMjcHwjXoqF9p4o40dl3DbFhdgNYp7lhyOH8XDBksbBIti7sClerU%2BYLxsbu3aVoQ8AGrJGsEZlE7tfm3bQzAbSGdEyy5HPtKgpc6HKnm1i8XTUeKzKToeOlrF4wqbnI2AY6pgH333e14nCu6g1WjUN4g%2FI7ccNXG1y13zyp1sv1rdLd5epR6VaZFDDLDRsgviAmacuxMgvTOEKF706VLzwCRY66666WI%2FZgbIKWQGq1N2vP4BrpBvmxO0rGZEgm9Tx1ALH574Nfy5yVIYoEGEICjotuw2aWirRvXu8PHlhjLhCDFQIkgu2hkeeySgYvoicyPMXAiaiXX2PRPN7RWZYae4odePQZxImo&X-Amz-Signature=289cb832af25b8dd599db306fc43fa88421282dd6a13854034ab34a9485904eb&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject](https://prod-files-secure.s3.us-west-2.amazonaws.com/b4f7eb4d-b022-4dbb-96cd-26c2eaa7c467/7f2b3bf3-a379-4085-aa98-88fe88a06cba/litellm-bridge.ps1?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAZI2LB4665JB5WA7W%2F20261204%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Date=20261204T043424Z&X-Amz-Expires=3600&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEKr%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEaCXVzLXdlc3QtMiJGMEQCIFNUs24Uc3Sm9pWsrXxC%2FE1lBp8c38nBZiagKFUY76TAAiAshJu8p9uvxhWqrwvnvaWuhfujDDUJaIUSxHKLQ%2BtR%2Bir%2FAwhzEAAaDDYzNzQyMzE4MzgwNSIMUxlJZibanliDoPFAKtwDS4pCS%2FhU%2BXmQ449I7tXYTZQr8K3FYNSq%2FyxGGDw%2B6%2FGdENsxo3settZq6l0zfoeQ%2BxZCn%2B%2FP14cZnqp7Ibxmiem%2Fk78MTvPQPiCv%2FZ1QNmozT2m5U%2F4bzP5Sz7%2FFpzhPNcGirbVk7HvVi7hwiuy7tY0pHchyjMeRdbDrPSKk%2F%2FONzpDMCtQgv%2BgE7WoW%2B5NUZC1PY2JeneN5g9ds%2BSgnevEZoZX%2FwoCS8SXiwxTk0XOx0rF5Z9R5GaNBOcFsFf4f%2FvNe3b1WpdIsKmezIaiR9ZLuOP2sxOkacXbSNx37t%2B9eYUSDm0t1YeNNqwsiQIuoANkNq09bjKfgVEvEEb4eAgUxpamZ7idtc85fWRYTIx9knbQ8OXiB6Dq3rYpe4G84XgYOh09r6vrKBBbkInvsUe2wENbJKxRTWYPpRx%2Buq%2FKa16ytlEvqQcW8m4b5aA%2BX%2FKA3tdDBUB%2BjcKuUGQPpZKENzEpjzW5cds5k%2B%2BxzlyVStUy4veuHocs8vwmKNStvKMjcHwjXoqF9p4o40dl3DbFhdgNYp7lhyOH8XDBksbBIti7sClerU%2BYLxsbu3aVoQ8AGrJGsEZlE7tfm3bQzAbSGdEyy5HPtKgpc6HKnm1i8XTUeKzKToeOlrF4wqbnI2AY6pgH333e14nCu6g1WjUN4g%2FI7ccNXG1y13zyp1sv1rdLd5epR6VaZFDDLDRsgviAmacuxMgvTOEKF706VLzwCRY66666WI%2FZgbIKWQGq1N2vP4BrpBvmxO0rGZEgm9Tx1ALH574Nfy5yVIYoEGEICjotuw2aWirRvXu8PHlhjLhCDFQIkgu2hkeeySgYvoicyPMXAiaiXX2PRPN7RWZYae4odePQZxImo&X-Amz-Signature=289cb832af25b8dd599db306fc43fa88421282dd6a13854034ab34a9485904eb&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
+
+[https://prod-files-secure.s3.us-west-2.amazonaws.com/b4f7eb4d-b022-4dbb-96cd-26c2eaa7c467/3637daff-8dda-4ba2-9392-cbb650331338/Microsoft.PowerShell_profile.reference.ps1?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAZI2LB4665JB5WA7W%2F20261204%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Date=20261204T043424Z&X-Amz-Expires=3600&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEKr%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEaCXVzLXdlc3QtMiJGMEQCIFNUs24Uc3Sm9pWsrXxC%2FE1lBp8c38nBZiagKFUY76TAAiAshJu8p9uvxhWqrwvnvaWuhfujDDUJaIUSxHKLQ%2BtR%2Bir%2FAwhzEAAaDDYzNzQyMzE4MzgwNSIMUxlJZibanliDoPFAKtwDS4pCS%2FhU%2BXmQ449I7tXYTZQr8K3FYNSq%2FyxGGDw%2B6%2FGdENsxo3settZq6l0zfoeQ%2BxZCn%2B%2FP14cZnqp7Ibxmiem%2Fk78MTvPQPiCv%2FZ1QNmozT2m5U%2F4bzP5Sz7%2FFpzhPNcGirbVk7HvVi7hwiuy7tY0pHchyjMeRdbDrPSKk%2F%2FONzpDMCtQgv%2BgE7WoW%2B5NUZC1PY2JeneN5g9ds%2BSgnevEZoZX%2FwoCS8SXiwxTk0XOx0rF5Z9R5GaNBOcFsFf4f%2FvNe3b1WpdIsKmezIaiR9ZLuOP2sxOkacXbSNx37t%2B9eYUSDm0t1YeNNqwsiQIuoANkNq09bjKfgVEvEEb4eAgUxpamZ7idtc85fWRYTIx9knbQ8OXiB6Dq3rYpe4G84XgYOh09r6vrKBBbkInvsUe2wENbJKxRTWYPpRx%2Buq%2FKa16ytlEvqQcW8m4b5aA%2BX%2FKA3tdDBUB%2BjcKuUGQPpZKENzEpjzW5cds5k%2B%2BxzlyVStUy4veuHocs8vwmKNStvKMjcHwjXoqF9p4o40dl3DbFhdgNYp7lhyOH8XDBksbBIti7sClerU%2BYLxsbu3aVoQ8AGrJGsEZlE7tfm3bQzAbSGdEyy5HPtKgpc6HKnm1i8XTUeKzKToeOlrF4wqbnI2AY6pgH333e14nCu6g1WjUN4g%2FI7ccNXG1y13zyp1sv1rdLd5epR6VaZFDDLDRsgviAmacuxMgvTOEKF706VLzwCRY66666WI%2FZgbIKWQGq1N2vP4BrpBvmxO0rGZEgm9Tx1ALH574Nfy5yVIYoEGEICjotuw2aWirRvXu8PHlhjLhCDFQIkgu2hkeeySgYvoicyPMXAiaiXX2PRPN7RWZYae4odePQZxImo&X-Amz-Signature=3082ffe7578d7b44b6e2a5b8232daf441627acc7c40460720f9221f1d07c0d63&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject](https://prod-files-secure.s3.us-west-2.amazonaws.com/b4f7eb4d-b022-4dbb-96cd-26c2eaa7c467/3637daff-8dda-4ba2-9392-cbb650331338/Microsoft.PowerShell_profile.reference.ps1?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAZI2LB4665JB5WA7W%2F20261204%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Date=20261204T043424Z&X-Amz-Expires=3600&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEKr%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEaCXVzLXdlc3QtMiJGMEQCIFNUs24Uc3Sm9pWsrXxC%2FE1lBp8c38nBZiagKFUY76TAAiAshJu8p9uvxhWqrwvnvaWuhfujDDUJaIUSxHKLQ%2BtR%2Bir%2FAwhzEAAaDDYzNzQyMzE4MzgwNSIMUxlJZibanliDoPFAKtwDS4pCS%2FhU%2BXmQ449I7tXYTZQr8K3FYNSq%2FyxGGDw%2B6%2FGdENsxo3settZq6l0zfoeQ%2BxZCn%2B%2FP14cZnqp7Ibxmiem%2Fk78MTvPQPiCv%2FZ1QNmozT2m5U%2F4bzP5Sz7%2FFpzhPNcGirbVk7HvVi7hwiuy7tY0pHchyjMeRdbDrPSKk%2F%2FONzpDMCtQgv%2BgE7WoW%2B5NUZC1PY2JeneN5g9ds%2BSgnevEZoZX%2FwoCS8SXiwxTk0XOx0rF5Z9R5GaNBOcFsFf4f%2FvNe3b1WpdIsKmezIaiR9ZLuOP2sxOkacXbSNx37t%2B9eYUSDm0t1YeNNqwsiQIuoANkNq09bjKfgVEvEEb4eAgUxpamZ7idtc85fWRYTIx9knbQ8OXiB6Dq3rYpe4G84XgYOh09r6vrKBBbkInvsUe2wENbJKxRTWYPpRx%2Buq%2FKa16ytlEvqQcW8m4b5aA%2BX%2FKA3tdDBUB%2BjcKuUGQPpZKENzEpjzW5cds5k%2B%2BxzlyVStUy4veuHocs8vwmKNStvKMjcHwjXoqF9p4o40dl3DbFhdgNYp7lhyOH8XDBksbBIti7sClerU%2BYLxsbu3aVoQ8AGrJGsEZlE7tfm3bQzAbSGdEyy5HPtKgpc6HKnm1i8XTUeKzKToeOlrF4wqbnI2AY6pgH333e14nCu6g1WjUN4g%2FI7ccNXG1y13zyp1sv1rdLd5epR6VaZFDDLDRsgviAmacuxMgvTOEKF706VLzwCRY66666WI%2FZgbIKWQGq1N2vP4BrpBvmxO0rGZEgm9Tx1ALH574Nfy5yVIYoEGEICjotuw2aWirRvXu8PHlhjLhCDFQIkgu2hkeeySgYvoicyPMXAiaiXX2PRPN7RWZYae4odePQZxImo&X-Amz-Signature=3082ffe7578d7b44b6e2a5b8232daf441627acc7c40460720f9221f1d07c0d63&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
+
+[https://prod-files-secure.s3.us-west-2.amazonaws.com/b4f7eb4d-b022-4dbb-96cd-26c2eaa7c467/4166e505-50f8-4887-b902-7e9e0de60f9a/starship-init.ps1?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAZI2LB4665JB5WA7W%2F20261204%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Date=20261204T043424Z&X-Amz-Expires=3600&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEKr%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEaCXVzLXdlc3QtMiJGMEQCIFNUs24Uc3Sm9pWsrXxC%2FE1lBp8c38nBZiagKFUY76TAAiAshJu8p9uvxhWqrwvnvaWuhfujDDUJaIUSxHKLQ%2BtR%2Bir%2FAwhzEAAaDDYzNzQyMzE4MzgwNSIMUxlJZibanliDoPFAKtwDS4pCS%2FhU%2BXmQ449I7tXYTZQr8K3FYNSq%2FyxGGDw%2B6%2FGdENsxo3settZq6l0zfoeQ%2BxZCn%2B%2FP14cZnqp7Ibxmiem%2Fk78MTvPQPiCv%2FZ1QNmozT2m5U%2F4bzP5Sz7%2FFpzhPNcGirbVk7HvVi7hwiuy7tY0pHchyjMeRdbDrPSKk%2F%2FONzpDMCtQgv%2BgE7WoW%2B5NUZC1PY2JeneN5g9ds%2BSgnevEZoZX%2FwoCS8SXiwxTk0XOx0rF5Z9R5GaNBOcFsFf4f%2FvNe3b1WpdIsKmezIaiR9ZLuOP2sxOkacXbSNx37t%2B9eYUSDm0t1YeNNqwsiQIuoANkNq09bjKfgVEvEEb4eAgUxpamZ7idtc85fWRYTIx9knbQ8OXiB6Dq3rYpe4G84XgYOh09r6vrKBBbkInvsUe2wENbJKxRTWYPpRx%2Buq%2FKa16ytlEvqQcW8m4b5aA%2BX%2FKA3tdDBUB%2BjcKuUGQPpZKENzEpjzW5cds5k%2B%2BxzlyVStUy4veuHocs8vwmKNStvKMjcHwjXoqF9p4o40dl3DbFhdgNYp7lhyOH8XDBksbBIti7sClerU%2BYLxsbu3aVoQ8AGrJGsEZlE7tfm3bQzAbSGdEyy5HPtKgpc6HKnm1i8XTUeKzKToeOlrF4wqbnI2AY6pgH333e14nCu6g1WjUN4g%2FI7ccNXG1y13zyp1sv1rdLd5epR6VaZFDDLDRsgviAmacuxMgvTOEKF706VLzwCRY66666WI%2FZgbIKWQGq1N2vP4BrpBvmxO0rGZEgm9Tx1ALH574Nfy5yVIYoEGEICjotuw2aWirRvXu8PHlhjLhCDFQIkgu2hkeeySgYvoicyPMXAiaiXX2PRPN7RWZYae4odePQZxImo&X-Amz-Signature=a17903d5aab77073fc3034ef6af382abff9663ceb71d84f992fd8f696ea4a0c2&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject](https://prod-files-secure.s3.us-west-2.amazonaws.com/b4f7eb4d-b022-4dbb-96cd-26c2eaa7c467/4166e505-50f8-4887-b902-7e9e0de60f9a/starship-init.ps1?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAZI2LB4665JB5WA7W%2F20261204%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Date=20261204T043424Z&X-Amz-Expires=3600&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEKr%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEaCXVzLXdlc3QtMiJGMEQCIFNUs24Uc3Sm9pWsrXxC%2FE1lBp8c38nBZiagKFUY76TAAiAshJu8p9uvxhWqrwvnvaWuhfujDDUJaIUSxHKLQ%2BtR%2Bir%2FAwhzEAAaDDYzNzQyMzE4MzgwNSIMUxlJZibanliDoPFAKtwDS4pCS%2FhU%2BXmQ449I7tXYTZQr8K3FYNSq%2FyxGGDw%2B6%2FGdENsxo3settZq6l0zfoeQ%2BxZCn%2B%2FP14cZnqp7Ibxmiem%2Fk78MTvPQPiCv%2FZ1QNmozT2m5U%2F4bzP5Sz7%2FFpzhPNcGirbVk7HvVi7hwiuy7tY0pHchyjMeRdbDrPSKk%2F%2FONzpDMCtQgv%2BgE7WoW%2B5NUZC1PY2JeneN5g9ds%2BSgnevEZoZX%2FwoCS8SXiwxTk0XOx0rF5Z9R5GaNBOcFsFf4f%2FvNe3b1WpdIsKmezIaiR9ZLuOP2sxOkacXbSNx37t%2B9eYUSDm0t1YeNNqwsiQIuoANkNq09bjKfgVEvEEb4eAgUxpamZ7idtc85fWRYTIx9knbQ8OXiB6Dq3rYpe4G84XgYOh09r6vrKBBbkInvsUe2wENbJKxRTWYPpRx%2Buq%2FKa16ytlEvqQcW8m4b5aA%2BX%2FKA3tdDBUB%2BjcKuUGQPpZKENzEpjzW5cds5k%2B%2BxzlyVStUy4veuHocs8vwmKNStvKMjcHwjXoqF9p4o40dl3DbFhdgNYp7lhyOH8XDBksbBIti7sClerU%2BYLxsbu3aVoQ8AGrJGsEZlE7tfm3bQzAbSGdEyy5HPtKgpc6HKnm1i8XTUeKzKToeOlrF4wqbnI2AY6pgH333e14nCu6g1WjUN4g%2FI7ccNXG1y13zyp1sv1rdLd5epR6VaZFDDLDRsgviAmacuxMgvTOEKF706VLzwCRY66666WI%2FZgbIKWQGq1N2vP4BrpBvmxO0rGZEgm9Tx1ALH574Nfy5yVIYoEGEICjotuw2aWirRvXu8PHlhjLhCDFQIkgu2hkeeySgYvoicyPMXAiaiXX2PRPN7RWZYae4odePQZxImo&X-Amz-Signature=a17903d5aab77073fc3034ef6af382abff9663ceb71d84f992fd8f696ea4a0c2&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
+
+[https://prod-files-secure.s3.us-west-2.amazonaws.com/b4f7eb4d-b022-4dbb-96cd-26c2eaa7c467/4eeaf519-7494-4535-804b-5a692461b7e2/config.yaml?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAZI2LB4665JB5WA7W%2F20261204%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Date=20261204T043424Z&X-Amz-Expires=3600&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEKr%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEaCXVzLXdlc3QtMiJGMEQCIFNUs24Uc3Sm9pWsrXxC%2FE1lBp8c38nBZiagKFUY76TAAiAshJu8p9uvxhWqrwvnvaWuhfujDDUJaIUSxHKLQ%2BtR%2Bir%2FAwhzEAAaDDYzNzQyMzE4MzgwNSIMUxlJZibanliDoPFAKtwDS4pCS%2FhU%2BXmQ449I7tXYTZQr8K3FYNSq%2FyxGGDw%2B6%2FGdENsxo3settZq6l0zfoeQ%2BxZCn%2B%2FP14cZnqp7Ibxmiem%2Fk78MTvPQPiCv%2FZ1QNmozT2m5U%2F4bzP5Sz7%2FFpzhPNcGirbVk7HvVi7hwiuy7tY0pHchyjMeRdbDrPSKk%2F%2FONzpDMCtQgv%2BgE7WoW%2B5NUZC1PY2JeneN5g9ds%2BSgnevEZoZX%2FwoCS8SXiwxTk0XOx0rF5Z9R5GaNBOcFsFf4f%2FvNe3b1WpdIsKmezIaiR9ZLuOP2sxOkacXbSNx37t%2B9eYUSDm0t1YeNNqwsiQIuoANkNq09bjKfgVEvEEb4eAgUxpamZ7idtc85fWRYTIx9knbQ8OXiB6Dq3rYpe4G84XgYOh09r6vrKBBbkInvsUe2wENbJKxRTWYPpRx%2Buq%2FKa16ytlEvqQcW8m4b5aA%2BX%2FKA3tdDBUB%2BjcKuUGQPpZKENzEpjzW5cds5k%2B%2BxzlyVStUy4veuHocs8vwmKNStvKMjcHwjXoqF9p4o40dl3DbFhdgNYp7lhyOH8XDBksbBIti7sClerU%2BYLxsbu3aVoQ8AGrJGsEZlE7tfm3bQzAbSGdEyy5HPtKgpc6HKnm1i8XTUeKzKToeOlrF4wqbnI2AY6pgH333e14nCu6g1WjUN4g%2FI7ccNXG1y13zyp1sv1rdLd5epR6VaZFDDLDRsgviAmacuxMgvTOEKF706VLzwCRY66666WI%2FZgbIKWQGq1N2vP4BrpBvmxO0rGZEgm9Tx1ALH574Nfy5yVIYoEGEICjotuw2aWirRvXu8PHlhjLhCDFQIkgu2hkeeySgYvoicyPMXAiaiXX2PRPN7RWZYae4odePQZxImo&X-Amz-Signature=a502b3ac914bf046abb223a5402b11fca1a4fa340ea386c454b3f0462f1ac1db&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject](https://prod-files-secure.s3.us-west-2.amazonaws.com/b4f7eb4d-b022-4dbb-96cd-26c2eaa7c467/4eeaf519-7494-4535-804b-5a692461b7e2/config.yaml?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAZI2LB4665JB5WA7W%2F20261204%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Date=20261204T043424Z&X-Amz-Expires=3600&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEKr%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEaCXVzLXdlc3QtMiJGMEQCIFNUs24Uc3Sm9pWsrXxC%2FE1lBp8c38nBZiagKFUY76TAAiAshJu8p9uvxhWqrwvnvaWuhfujDDUJaIUSxHKLQ%2BtR%2Bir%2FAwhzEAAaDDYzNzQyMzE4MzgwNSIMUxlJZibanliDoPFAKtwDS4pCS%2FhU%2BXmQ449I7tXYTZQr8K3FYNSq%2FyxGGDw%2B6%2FGdENsxo3settZq6l0zfoeQ%2BxZCn%2B%2FP14cZnqp7Ibxmiem%2Fk78MTvPQPiCv%2FZ1QNmozT2m5U%2F4bzP5Sz7%2FFpzhPNcGirbVk7HvVi7hwiuy7tY0pHchyjMeRdbDrPSKk%2F%2FONzpDMCtQgv%2BgE7WoW%2B5NUZC1PY2JeneN5g9ds%2BSgnevEZoZX%2FwoCS8SXiwxTk0XOx0rF5Z9R5GaNBOcFsFf4f%2FvNe3b1WpdIsKmezIaiR9ZLuOP2sxOkacXbSNx37t%2B9eYUSDm0t1YeNNqwsiQIuoANkNq09bjKfgVEvEEb4eAgUxpamZ7idtc85fWRYTIx9knbQ8OXiB6Dq3rYpe4G84XgYOh09r6vrKBBbkInvsUe2wENbJKxRTWYPpRx%2Buq%2FKa16ytlEvqQcW8m4b5aA%2BX%2FKA3tdDBUB%2BjcKuUGQPpZKENzEpjzW5cds5k%2B%2BxzlyVStUy4veuHocs8vwmKNStvKMjcHwjXoqF9p4o40dl3DbFhdgNYp7lhyOH8XDBksbBIti7sClerU%2BYLxsbu3aVoQ8AGrJGsEZlE7tfm3bQzAbSGdEyy5HPtKgpc6HKnm1i8XTUeKzKToeOlrF4wqbnI2AY6pgH333e14nCu6g1WjUN4g%2FI7ccNXG1y13zyp1sv1rdLd5epR6VaZFDDLDRsgviAmacuxMgvTOEKF706VLzwCRY66666WI%2FZgbIKWQGq1N2vP4BrpBvmxO0rGZEgm9Tx1ALH574Nfy5yVIYoEGEICjotuw2aWirRvXu8PHlhjLhCDFQIkgu2hkeeySgYvoicyPMXAiaiXX2PRPN7RWZYae4odePQZxImo&X-Amz-Signature=a502b3ac914bf046abb223a5402b11fca1a4fa340ea386c454b3f0462f1ac1db&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
 
 ---
 
@@ -191,3 +218,4 @@ Set-CopilotModel <모델>  # ccc 의 기본 모델을 세션 동안 변경
 수정일 : 2026-06-20
 
 
+{% endraw %}
