@@ -1,10 +1,12 @@
 ---
 layout: default
 ---
+<p class="p">cheolmin@blog <b>~</b> % <span class="c">grep -l "#{{ page.tag }}" posts/*</span> <span class="dim">({{ page.tag_posts.size }})</span></p>
 <ul class="ls">
   {%- for post in page.tag_posts -%}
   <li><a href="{{ post.url | relative_url }}">
     <span class="d">{{ post.date | date: "%Y-%m-%d" }}</span>
+    <span class="n">{{ post.title }}</span>
   </a></li>
   {%- endfor -%}
 </ul>
