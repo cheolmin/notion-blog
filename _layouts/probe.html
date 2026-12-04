@@ -1,1 +1,10 @@
-<span class="c">grep -l "#{{ page.tag }}" posts/*</span>
+---
+layout: default
+---
+<ul class="ls">
+  {%- for post in page.tag_posts -%}
+  <li><a href="{{ post.url | relative_url }}">
+    <span class="d">{{ post.date | date: "%Y-%m-%d" }}</span>
+  </a></li>
+  {%- endfor -%}
+</ul>
