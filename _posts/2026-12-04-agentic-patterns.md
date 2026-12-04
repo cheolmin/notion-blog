@@ -10805,6 +10805,17 @@ def calibrate(judge_version, labeled):           # people gave a verdict for eac
 9. **대화 전체를 보여 줘요.** 멀티턴 평가에서는 모든 턴을 프롬프트 하나에 넣어 judge에게 줘요. Zheng et al.은 프롬프트를 나누면 judge가 assistant의 앞선 답을 찾지 못할 수 있다는 것을 발견했어요. 한 예에서 GPT-4는 그 결과 부정확한 판정을 내렸어요.
 10. **이웃 패턴과 함께 써요.** [Deterministic Grader in the Loop](https://deterministic-grader-in-the-loop.md/)는 self-review 루프에서 judge를 대신해요. [Anti-Reward-Hacking Grader Design](https://anti-reward-hacking-grader-design.md/)는 채점기를 꼼수에 강하게 만들어요. [Workflow Evals with Mocked Tools](https://workflow-evals-with-mocked-tools.md/)는 workflow eval의 agent-as-judge 부분을 CI에서 실행해요. [RLAIF (Reinforcement Learning from AI Feedback)](https://rlaif-reinforcement-learning-from-ai-feedback.md/)는 judge 라벨로 학습해요. 그래서 편향된 judge는 편향된 보상이 돼요.
 
+### Evidence
+
+- **근거 등급:** `high` (전문가 레이블러 58명과 MT-bench의 전문가 투표 약 3,000개, 그리고 Chatbot Arena의 크라우드 투표를 쓴 연구예요. 이 연구는 NeurIPS 2023 Datasets and Benchmarks Track에 실렸어요. 벤더 문서도 루브릭 설계와 채점기 순서에 동의해요.)
+- **가장 중요한 발견:**
+  - Zheng et al.은 MT-bench의 각 첫 턴 질문마다 비슷한 답변 두 개로 위치 테스트를 만들었어요. "Most LLM judges favor the first position". 저자들은 답변이 너무 비슷해서 사람도 항상 구별하지 못했다고 적었어요.
+  - 장황함 편향: 답변 23개에 "repetitive list" 공격을 했을 때, GPT-3.5와 Claude-v1은 91.3%의 경우에 더 긴 답변을 골랐어요. GPT-4는 8.7%였어요. 연구의 judge들은 똑같은 답변 두 개에 항상 무승부를 냈어요. 그래서 똑같은 복사본으로 하는 테스트는 이 편향을 찾지 못해요.
+  - 채점 능력: 수학 문제 10개(위치를 바꾼 판정 20개)에서 GPT-4는 틀린 답을 맞다고 했어요. 기본 프롬프트에서 14번, chain-of-thought에서 6번, 참조 답변이 있을 때 3번이었어요.
+  - 일치도: 무승부를 뺀 MT-bench 투표에서 GPT-4는 사람과 85% 일치했어요. 사람끼리는 81% 일치했어요. 무승부를 넣으면 70%였어요.
+  - Anthropic은 채점기 순서를 정해요: "Code-based grading: Fastest and most reliable". 모델 judge에 대해서는: "Test to ensure reliability first, then scale."
+- **확인 안 됨 / 불명확:** Zheng et al.은 위치 바꾸기, few-shot 예시, chain-of-thought, 참조 답변을 테스트했어요. 자기 선호 편향을 통제하려고 다른 계열의 judge를 쓰는 테스트는 하지 않았어요. CI에서 judge용 보정 게이트를 테스트한 출처도 없어요. few-shot 예시는 GPT-4의 일관성을 65.0%에서 77.5%로 올렸어요. 하지만 "high consistency may not imply high accuracy"이고, 긴 프롬프트 때문에 호출 비용이 4배 늘었어요. 출처들은 2023년 모델에서 편향을 측정했어요. 현재 모델에서 각 편향의 크기는 알려 주지 않아요.
+
 ### References
 
 - [Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena](https://arxiv.org/abs/2306.05685) (Zheng et al., NeurIPS 2023): 위치 편향, 장황함 편향, 자기 선호 편향, 위치 바꾸기, 참조 기반 판정, 사람과의 일치도를 다뤄요.
@@ -11565,11 +11576,6 @@ Multi-agent pipeline은 reviewer agent, guardrail callback, escalation interrupt
 
 worker 지시를 다시 쓰는 orchestrator 방식의 pipeline에서는, 프로토콜 요구 사항이 **output format contract**의 일부일 때만 살아남아요. 부가 지시는 다시 쓰이면서 사라져요. format 요구 사항은 사라지지 않아요.
 
-### Evidence
-
-세 가지 프로덕션 프레임워크(LangGraph, CrewAI, AutoGen/Magentic-One)에 900개가 넘는 결함을 주입해 적용했을 때, 자체 점검(own-check)의 탐지율 중앙값은 **16.7%**였어요. 탐지 없이 복구한 경우가 **모든** 구성에서 가장 흔한 결과였고, 유효한 결함의 51–61%를 차지했어요. 가장 잘 문서화된 가드레일 구성도 기본값보다 크게 낫지 않았어요.
-같은 825개의 짝지은 셀에 이상 우선(anomaly-first) 보고 요구를 더하자 중앙값이 **55.0%**로 올랐어요. 하지만 교정 행동은 그대로였어요. 원래 탐지 기준에서는 탐지 없는 복구가 여전히 50% 근처에 머물렀어요. 이 패턴의 핵심 주장은 이 구분이에요: 조용히 흡수되던 결함이 *보이게* 되었을 뿐, 교정되지는 않았어요.
-
 ### References
 
 - [MAS-FIRE: Fault Injection and Reliability Evaluation for LLM-Based Multi-Agent Systems](https://arxiv.org/abs/2602.19843) — Jia et al. 학술 멀티 에이전트 시스템에서 자체 메커니즘의 결함 탐지율을 정립해요.
@@ -12229,6 +12235,16 @@ tool을 쓰는 agent는 "I canceled order #42 and issued the refund" 같은 문�
 8. **user simulator를 불완전하게 만들어요.** 0보다 높은 temperature로 user를 샘플링해요(tau-bench는 user에 1.0, agent에 0.0을 써요). 오타, 숨은 제약, 마음 바뀜이 있는 목표를 넣어요. simulator의 잘못은 agent의 잘못과 따로 세요.
 9. **판정과 함께 증거를 보관해요.** tool-call 로그, state diff, 답변을 저장해서, 실패한 trial을 빨리 분류할 수 있게 해요([Evidence-Layered Evaluation for Interactive Agents](https://evidence-layered-evaluation-for-interactive-agents.md/) 참고). 각 운영 사고를 시나리오로 만들어요([Incident-to-Eval Synthesis](https://incident-to-eval-synthesis.md/)).
 10. **mock으로 CI에서 실행해요.** [Workflow Evals with Mocked Tools](https://workflow-evals-with-mocked-tools.md/)가 변경마다 시나리오를 실행하는 harness를 제공해요.
+
+### Evidence
+
+- **근거 등급:** `high` (오픈소스 harness와 사람 기준치를 보고한 benchmark 논문 2개예요. 두 출처는 end-state 레이어와 신뢰성 metric을 뒷받침해요. 또 assertion 레이어가 메우는 빈틈을 설명해요.)
+- **가장 중요한 발견:**
+  - tau-bench에서 function calling을 쓴 gpt-4o는 retail에서 pass^1 61.2%, airline에서 35.2%(평균 48.2%)를 얻었어요. 같은 agent는 일관되지 않았어요. retail의 pass^8은 25% 아래로 떨어졌어요. 저장소의 leaderboard도 retail의 gpt-4o에서 같은 하락을 보여요: pass^1 0.604, pass^2 0.491, pass^3 0.430, pass^4 0.383.
+  - end state만으로는 모든 실패를 볼 수 없어요. tau-bench는 자기 reward를 "a necessary but not sufficient condition for a successful episode"(성공 episode의 필요조건이지만 충분조건은 아님)라고 불러요. 실패 분석에서 agent 실패 36건 중 25%는 agent가 domain 규칙을 따르지 않아서 생긴 잘못된 결정이었어요. 논문의 ablation 표에서 prompt에서 policy를 빼자 airline의 gpt-4o가 33.2%에서 10.8%로 떨어졌어요.
+  - OSWorld에는 task 369개가 있어요. 각 task에는 초기 상태 설정과 실행 기반의 맞춤 평가 script가 있어요. benchmark에는 고유한 평가 함수가 134개 있어요. 서로 다른 사람이 각 예시를 "from the perspective of alignment with the instruction and correctness under different solutions"(지시와의 일치, 여러 풀이에서의 정확성 관점) 로 검토했어요. 사람은 task의 72.36% 넘게 완료했고, 가장 좋은 모델은 12.24%를 완료했어요.
+  - checker를 만드는 데 일이 들어요. OSWorld는 예시 1개의 평가와 검토에 "approximately 2 man-hours"(약 2인시)가 든다고 보고해요. tau-bench는 gpt-4o를 agent와 user로 쓸 때 retail task 전체를 1회 시도하는 데 약 200달러가 든다고 보고해요.
+- **확인 안 됨 / 불분명:** 두 출처 모두 end state 위에 trajectory assertion을 metric으로 채점하지 않아요. tau-bench는 이 빈틈을 설명하고, 모델을 쓰는 오류 식별 도구를 함께 제공해요. 이 도구는 "may lead to inaccurate error identifications"(부정확한 오류 식별을 낳을 수 있음)라고 해요. 시도끼리 공유하는 상태가 pass^k를 어떻게 바꾸는지 측정한 출처는 없어요. tau-bench 저장소의 README는 task가 오래되었다고 밝히고 후속 benchmark를 안내해요. 따라서 논문의 결과와 그 저장소의 결과는 비교할 수 없어요.
 
 ### References
 
