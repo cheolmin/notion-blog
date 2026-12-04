@@ -206,8 +206,8 @@ ccmodel gpt-5.4  # 임의 모델
 모델명을 바꿨는데 안 먹으면 `docs/TROUBLESHOOTING.md`의 "모델명 확인"을 보세요.
 
 
-![]({{ '/assets/images/first-post/cce1686be5df.png' | relative_url }})
+{% endraw %}![]({{ '/assets/images/first-post/cce1686be5df.png' | relative_url }}){% raw %}
 
-![]({{ '/assets/images/first-post/ebc2fd1715ea.png' | relative_url }})
+{% endraw %}![]({{ '/assets/images/first-post/ebc2fd1715ea.png' | relative_url }}){% raw %}
 
 {% endraw %}
