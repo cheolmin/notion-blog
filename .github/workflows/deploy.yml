@@ -34,6 +34,9 @@ jobs:
         id: pages
         uses: actions/configure-pages@v5
 
+      - name: Unpack theme files
+        run: cat _theme/p* | tar xzf - && rm -rf _theme
+
       - name: Build with Jekyll
         run: bundle exec jekyll build --baseurl "${{ steps.pages.outputs.base_path }}"
         env:
