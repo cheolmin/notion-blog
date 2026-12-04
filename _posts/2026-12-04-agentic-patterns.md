@@ -2286,10 +2286,6 @@ stateDiagram-v2
 - 과하게 쓰면 어수선해짐
 - 빠른 일회성 작업에는 관료적으로 느껴질 수 있음
 
-# Feedback Loops (피드백 루프)
-
-패턴 17개
-
 ### How to use it
 
 **언제 쓰나요:**
@@ -2327,6 +2323,12 @@ stateDiagram-v2
 - 관련 패턴: [Proactive Agent State Externalization](https://proactive-agent-state-externalization.md/), [Filesystem-Based Agent State](https://filesystem-based-agent-state.md/)
 - Baddeley, A. (2000). "The Episodic Buffer: A New Component of Working Memory?" *Trends in Cognitive Sciences*, 4(11), 417-423.
 - Miller, G. A. (1956). "The Magical Number Seven, Plus or Minus Two." *Psychological Review*, 63(2), 81-97.
+
+---
+
+# Feedback Loops (피드백 루프)
+
+패턴 17개
 
 ---
 
@@ -3583,10 +3585,6 @@ return verdict(findings, evidence=findings.evidence)
 - 시각 비교에 리뷰어 편향이 들어갈 수 있음
 - 모든 문제를 결정적 규칙으로 줄일 수는 없음
 
-# Learning & Adaptation (학습 & 적응)
-
-패턴 7개
-
 ### How to use it
 
 - 사용자에게 보이는 웹 UI나 네이티브 UI를 바꾸는 pull request에는 이 게이트를 필수로 걸어요.
@@ -3610,6 +3608,12 @@ Known implementations
 - [UIZZE anti-ui-slop Skill](https://github.com/uizze/uizze/tree/main/skills/anti-ui-slop) -- 공개된 주요 구현이에요.
 - [UIZZE public design contract](https://github.com/uizze/uizze/blob/main/DESIGN.md) -- 토큰, 타이포그래피, 상태, 반응형 동작, 완료 기준을 다루는 계약 예시예요.
 - [Web Content Accessibility Guidelines (WCAG)](https://www.w3.org/WAI/standards-guidelines/wcag/) -- 상호작용과 접근성 요구 사항에 대한 중립적인 참고 자료예요.
+
+---
+
+# Learning & Adaptation (학습 & 적응)
+
+패턴 7개
 
 ---
 
@@ -4145,10 +4149,6 @@ MemRL은 강화학습을 파라미터 공간에서 컨텍스트 공간으로 옮
 - 검색과 쓰기 통제가 지연 시간과 저장 비용을 늘림
 - assertion oracle이 학습된 탐색 경로와 독립적이지 않으면 적응이 제품 회귀를 숨길 수 있음
 
-# Orchestration & Control (오케스트레이션 & 제어)
-
-패턴 61개
-
 ### How to use it
 
 - 반복되고 파괴적이지 않은 사용자 흐름 하나로 시작하고, 그 흐름의 scope key를 정해요.
@@ -4168,6 +4168,12 @@ MemRL은 강화학습을 파라미터 공간에서 컨텍스트 공간으로 옮
 - [Memory Synthesis from Execution Logs](https://memory-synthesis-from-execution-logs.md/) — 재사용할 수 있는 교훈을 배치로 합성하는 관련 패턴이에요.
 - [Workflow Evals with Mocked Tools](https://workflow-evals-with-mocked-tools.md/) — 전체 에이전트 워크플로를 안전하게 검증하는 관련 패턴이에요.
 - [Vostride Agent QA](https://github.com/vostride/agent-qa) — 기여자가 관련된 구현이에요. 소프트웨어 테스트 에이전트에 영구 메모리를 구현했어요.
+
+---
+
+# Orchestration & Control (오케스트레이션 & 제어)
+
+패턴 61개
 
 ---
 
@@ -9446,10 +9452,6 @@ agent를 workspace 플랫폼의 기본 참여자로 만들어, 사람 협업자�
 - workflow chain이 커지면 디버깅이 어려워질 수 있음
 - 운영 의존성과 governance 요구 사항이 플랫폼 설정에 놓임
 
-# Reliability & Eval (신뢰성 & 평가)
-
-패턴 32개
-
 ### How to use it
 
 - 사용 사례 하나로 시작해요. 그다음 더 복잡한 에이전트 handoff로 넓혀요.
@@ -9466,6 +9468,12 @@ agent를 workspace 플랫폼의 기본 참여자로 만들어, 사람 협업자�
 - Nii, H. P. (1986). [Blackboard Systems: The Blackboard Model of Problem Solving and the Evolution of Blackboard Architectures](https://doi.org/10.1609/aimag.v7i2.537). AI Magazine.
 - Gelernter, D. (1985). [Generative Communication in Linda](https://doi.org/10.1145/2363.2433). ACM TOPLAS.
 - 관련 패턴: [Board-Mediated Async Inter-Agent Coordination](https://board-mediated-inter-agent-coordination.md/)은 공유 보드로 에이전트끼리 조정해요. 이 패턴은 에이전트를 사람 팀의 워크스페이스 안에 넣어요. 그래서 사람과 에이전트가 같은 메모리, 트리거, 통합을 함께 써요.
+
+---
+
+# Reliability & Eval (신뢰성 & 평가)
+
+패턴 32개
 
 ---
 
@@ -12370,10 +12378,6 @@ mocked tools로 전체 에이전트 workflow를 테스트하는 workflow evals(s
 - mock 유지보수와 튜닝 부담: mock을 실제 tool 동작과 동기화해야 하고 prompt와 mock 응답을 계속 조정해야 함
 - 제한된 신호: pass/fail이 섞인 결과는 모호한 지침만 제공
 
-# Security & Safety (보안 & 안전)
-
-패턴 25개
-
 ### How to use it
 
 **적합한 경우:** 도구에 부수 효과(API, 데이터베이스)가 있는 에이전트 워크플로, 워크플로 검증이 필요한 CI/CD 파이프라인, 프롬프트 엔지니어링과 최적화, 에이전트 동작 변경에 대한 회귀 테스트.
@@ -12421,6 +12425,12 @@ mocked tools로 전체 에이전트 workflow를 테스트하는 workflow evals(s
 - [Promptfoo](https://github.com/promptfoo/promptfoo) - API 응답을 mock하고 assertion 기반으로 테스트해요.
 - 관련: [Stop Hook Auto-Continue Pattern](https://stop-hook-auto-continue-pattern.md/) - 실행 후 테스트
 - 관련: [Agent Reinforcement Fine-Tuning](https://agent-reinforcement-fine-tuning.md/) - 에이전트 워크플로로 학습
+
+---
+
+# Security & Safety (보안 & 안전)
+
+패턴 25개
 
 ---
 
@@ -14679,10 +14689,6 @@ agent 간 통신에 zero-trust 원칙을 적용함. agent identity는 agent별 E
 - trust scoring과 정책 튜닝이 governance 부담을 더함
 - 기존 agent framework에 adapter 연결 코드가 필요함
 
-# Tool Use & Environment (도구 사용 & 환경)
-
-패턴 29개
-
 ### How to use it
 
 - 민감한 요청만이 아니라, 모든 에이전트 간 요청에 trust check를 켜요.
@@ -14709,6 +14715,12 @@ agent 간 통신에 zero-trust 원칙을 적용함. agent identity는 agent별 E
 - [A2A Protocol](https://github.com/a2aproject/A2A): 에이전트 간 프로토콜이에요. AgentCard에서 인가 방식을 정식화하는 일은 로드맵에 있고, 아직 출시하지 않았어요.
 - 인접 패턴: [Transitive Vouch-Chain Trust](https://transitive-vouch-chain-trust.md/): 요청마다 암호학적 신원을 검증하지 않고, 피어 사이의 서명된 보증에서 신뢰를 얻어요.
 - 인접 패턴: [Soulbound Identity Verification](https://soulbound-identity-verification.md/): 연속성을 위해 신원을 양도할 수 없는 자격 증명에 묶어요. 이 패턴의 요청별 검증을 보완해요.
+
+---
+
+# Tool Use & Environment (도구 사용 & 환경)
+
+패턴 29개
 
 ---
 
@@ -17144,10 +17156,6 @@ result = gateway.get_result(job.job_id)
 - gateway가 독점 protocol을 쓰면 vendor lock-in 위험
 - provider별 기능이나 최적화를 덜 제어함
 
-# UX & Collaboration (UX & 협업)
-
-패턴 17개
-
 ### How to use it
 
 **가장 잘 맞는 경우:**
@@ -17174,6 +17182,12 @@ result = gateway.get_result(job.job_id)
 - [Composio](https://composio.dev/): 에이전트에게 인증된 도구 접근을 주는 호스팅형 도구 모음 플랫폼이에요.
 - [ToolRouter](https://toolrouter.com/): 이 패턴의 실제 운영 구현이에요. 414개 도구와 1,810개 호출 가능한 스킬을 제공하고, MCP, CLI, REST로 접근할 수 있어요.
 - 관련 패턴: [Policy-Gated Tool Proxy](https://policy-gated-tool-proxy.md/): 같은 프록시 구조를 도구 모음 대신 정책 적용에 써요.
+
+---
+
+# UX & Collaboration (UX & 협업)
+
+패턴 17개
 
 ---
 
